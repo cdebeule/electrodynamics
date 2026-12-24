@@ -23,19 +23,15 @@ end
 
 # ╔═╡ 9b2b74f6-ed37-4aa7-a3df-5c5cf64fc65f
 begin
-    using Plots, LaTeXStrings
-    using PlutoUI: Slider
+    using Plots
+    using AbstractPlutoDingetjes: Bonds
 
     blue = RGB(0.23, 0.30, 0.75)
+    blues = range(RGB(1, 1, 1), blue, length=256)
     default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
-            tickfontsize=10, guidefontsize=14, overwrite_figure=false,
-            fmt=:png, dpi=150)
-    html"""<style>
-    bond input { vertical-align: middle }
-    bond output { min-width: 2.2em; transform: none !important }
-    pluto-output img { max-width: 490px }
-    </style>"""
-end
+            tickfontsize=10, guidefontsize=14, overwrite_figure=false)
+    no_ticks = (Float64[], String[])        # `false` takes a second to compile
+end;
 
 # ╔═╡ 88c82f17-af46-4aed-9c6a-d17723d6bdcd
 md"""
@@ -43,22 +39,24 @@ md"""
 
 This notebook visualizes the electromagnetic field of a **long wire** along the ``z`` axis whose current is switched on: it grows linearly from zero to ``I_0`` in a time ``T``, and then stays constant.
 
-In the **quasistatic approximation**, the magnetic field follows the current at each instant, ``B = \mu_0 I(t) / 2\pi s``. This cannot be exact, because a change in the current is only felt at a distance ``s`` after a time ``s/c``. For a current ``I_0 t / T`` that starts at ``t = 0``, the exact fields vanish for ``s > ct``, while for ``s < ct``
+In the **quasistatic approximation**, the magnetic field ``B = \mu_0 I(t) / 2\pi s`` follows the current at each instant. This cannot be exact, because a change in the current is only felt at a distance ``s`` after a time ``s/c``. We find the exact fields in two steps.
+
+First, consider a current ``I_0 t / T`` that starts at ``t = 0`` and keeps growing. Its fields vanish for ``s > ct``, while for ``s < ct``
 
 ```math
-\mathbf{E} = -\frac{\mu_0 I_0}{2\pi T} \ln\left( \frac{ct + \sqrt{c^2t^2 - s^2}}{s} \right) \hat{\mathbf{z}},
+\mathbf{E}(s,t) = -\frac{\mu_0 I_0}{2\pi T} \ln\left( \frac{ct + \sqrt{c^2t^2 - s^2}}{s} \right) \hat{\mathbf{z}},
 \qquad
-\mathbf{B} = \frac{\mu_0 I_0}{2\pi s T} \sqrt{t^2 - \frac{s^2}{c^2}} \; \hat{\boldsymbol{\phi}}
+\mathbf{B}(s,t) = \frac{\mu_0 I_0}{2\pi s T} \sqrt{t^2 - \frac{s^2}{c^2}} \; \hat{\boldsymbol{\phi}}
 ```
 
-A current that stops growing at ``t = T`` is a superposition: subtract the same fields, delayed by ``T``.
+Our current stops growing at ``t = T``. It is the difference of two currents that keep growing: one that starts at ``t = 0``, and one that starts at ``t = T``. After ``t = T``, both grow equally fast, so their difference stays constant. Because Maxwell's equations are linear, our fields are the same difference: ``\mathbf{E}(s,t) - \mathbf{E}(s,t-T)`` and ``\mathbf{B}(s,t) - \mathbf{B}(s,t-T)``.
 
-The **electric field** is shown in color, blue for a field opposite to the current, together with the **magnetic field lines** in black. The lower plot shows the fields on the ``x`` axis. Near the wire, the quasistatic approximation works well. Far away, the field is a pulse with ``|E| \approx cB`` that travels outward at the speed of light, and leaves the static field of the wire behind.
+The upper plot shows the strength of the **electric field** in color, together with the **magnetic field lines**. The electric field points along ``-\hat{\mathbf{z}}``, against the growing current. The lower plot shows both fields on the ``x`` axis. Near the wire, the magnetic field is close to the quasistatic approximation (dashed). Far away, the field is a pulse with ``E \approx cB`` that travels outward at the speed of light and leaves the static magnetic field of the current ``I_0`` behind.
 """
 
 # ╔═╡ ad8f2657-4e0b-4171-a770-b4fb0ce78ddf
 md"""
-The functions below give the fields of a current that grows linearly from ``t = 0``, in units where ``c = 1`` and ``\mu_0 I_0 / 2\pi = 1``. The **vector potential** ``A_z`` gives the flux between a point and the edge of the field, with ``E_z = -\partial A_z / \partial t`` and ``B = -\partial A_z / \partial s``.
+The functions below give the fields of the current that keeps growing, multiplied by ``T``, in units where ``c = 1`` and ``\mu_0 I_0 / 2\pi = 1``. The **vector potential** ``A_z`` is used to choose the field lines: the magnetic flux between two circles is the difference of ``A_z``, so circles at equal steps of ``A_z`` have the same flux between them.
 """
 
 # ╔═╡ 277c7e5a-fc00-4fe6-8f18-3d38840bfb30
@@ -71,93 +69,159 @@ B(s, t) = s < t ? sqrt(t^2 - s^2) / s : 0.0;
 A(s, t) = s < t ? t * log((t + sqrt(t^2 - s^2)) / s) - sqrt(t^2 - s^2) : 0.0;
 
 # ╔═╡ 4bacda67-eb66-4e7e-8962-678d4f6ea75a
-"Field `f` of a current that grows for a time `T` and then stays constant."
+# Field f of the current that stops growing at T: the difference of two that
+# keep growing.
 switched(f, s, t, T) = (f(s, t) - f(s, t - T)) / T;
 
-# ╔═╡ 4bacda67-eb66-4e7e-8962-678d4f6ea75b
-"Legend entry at height `y`, with a line sample from `x1` to `x2`."
-function legend_entry!(x1, x2, y, label; style...)
-    plot!([x1, x2], [y, y]; style...)
-    annotate!(x2 + (x2 - x1) / 5, y, text(label, 12, :left))
-end;
-
-# ╔═╡ 93b428f4-bd37-45a2-b5cc-a8332b01bfd8
+# ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
 begin
-    "Button that moves the slider of a variable through its values in `seconds`, in a loop."
-    play_button(variable; seconds=4) = HTML("""
-    <button style="width: 4em">play</button>
+    # Slider through a list of values, with the value next to it.
+    # With `play`, a button runs through them in that many seconds.
+    struct Slider
+        values
+        default
+        play
+    end
+    Slider(values, default; play=0) = Slider(values, default, play)
+    Bonds.initial_value(s::Slider) = s.default
+    Bonds.transform_value(s::Slider, k) = s.values[k]
+    Base.show(io::IO, ::MIME{Symbol("text/html")}, s::Slider) = print(io, """
+    <span>
+    <input type="range" min="1" max="$(length(s.values))" value="$(findfirst(==(s.default), s.values))">
+    <output></output>
+    $(s.play > 0 ? "<button>play</button>" : "")
     <script>
-    const button = currentScript.previousElementSibling, time = $(1000seconds)
-    const slider = document.querySelector("bond[def=$variable] input")
+    const span = currentScript.parentElement, [input, output, button] = span.children
+    const values = $(string.(s.values)), show = () => output.value = values[input.value - 1]
+    Object.defineProperty(span, "value", {get: () => input.valueAsNumber, set: k => { input.value = k; show() }})
+    input.oninput = show
+    show()
+
     let start = null                // when the loop started, or null when paused
-    const play = now => {
+    const loop = now => {
         if (start === null) return
-        slider.value = 1 + (now - start) / time % 1 * (slider.max - 1)
-        slider.dispatchEvent(new Event("input", {bubbles: true}))
-        requestAnimationFrame(play)
+        const k = Math.round(1 + (now - start) / $(1000s.play) % 1 * (input.max - 1))
+        if (k != input.value) { input.value = k; input.dispatchEvent(new Event("input", {bubbles: true})) }
+        requestAnimationFrame(loop)
     }
-    button.onclick = () => {
-        start = start === null ? performance.now() - (slider.value - 1) / (slider.max - 1) * time : null
+    const toggle = () => {
+        start = start === null ? performance.now() - (input.value - 1) / (input.max - 1) * $(1000s.play) : null
         button.textContent = start === null ? "play" : "pause"
-        requestAnimationFrame(play)
+        requestAnimationFrame(loop)
     }
-    slider.addEventListener("pointerdown", () => { if (start !== null) button.click() })
+    if (button.matches("button")) button.onclick = toggle
+    input.onpointerdown = () => { if (start !== null) toggle() }
     invalidation.then(() => start = null)
     </script>
-    """)
+    </span>""")
+
+    # Picture of a plot, in a form that reaches the browser quickly.
+    struct Picture
+        data
+    end
+    Base.show(io::IO, ::MIME{Symbol("image/jpeg")}, p::Picture) = write(io, p.data)
+
+    function picture(plot)
+        file = touch(tempname() * ".jpg")
+        Plots.prepare_output(plot)
+        Plots.GR.emergencyclosegks()
+        withenv("GKSwstype" => "jpg", "GKS_FILEPATH" => file, "GKS_ENCODING" => "utf8") do
+            Plots.gr_display(plot, 1.5)
+        end
+        Plots.GR.emergencyclosegks()
+        data = read(file)
+        rm(file)
+        Picture(data)
+    end
+
+    # Formula in the labels of a plot.
+    tex(formula) = "\$" * formula * "\$"
+
+    # Color map of `F`: the colors from `low` to `high` for the values at the corners of the
+    # pixels. A pixel gets the average color of its corners, which makes sharp fronts smooth.
+    function paint(F, low, high, colors)
+        C = [colors[round(Int, clamp(1 + 255 * (f - low) / (high - low), 1, 256))] for f in F]
+        m, n = size(F) .- 1
+        [(C[i, j] + C[i+1, j] + C[i, j+1] + C[i+1, j+1]) / 4 for i in 1:m, j in 1:n]
+    end
+
+    # Color scale between two numbers, to use in a text.
+    function color_scale(low, high, colors)
+        steps = join(["rgb($(255c.r), $(255c.g), $(255c.b))" for c in colors[1:15:256]], ", ")
+        HTML("""<span style="font: 15px system-ui">$low <span style="display: inline-block; width: 8em;
+             height: 0.8em; border: 1px solid; background: linear-gradient(to right, $steps)"></span> $high</span>""")
+    end
+
+    # Entry at height `y` in the legend of a plot, with a line from `x1` to `x2`.
+    legend_entry!(x1, x2, y, label; size=12, style...) = plot!([x1, x2], [y, y];
+        series_annotations=[text(""), text(" " * label, size, :left)], style...)
 
     md"""
-    **Play button.** `play_button` moves the slider of a variable through its values, in a loop.
+    **Slider and picture.** `Slider` lets you choose a value, and `picture` shows a plot quickly enough to follow it. `paint` makes the color map. $(HTML("<style>
+    pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+    bond input { vertical-align: middle }
+    bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
+    pluto-output img { width: 470px }
+    </style>"))
     """
 end
 
 # ╔═╡ c655a28d-1c56-4f97-a2e8-bc13227039fd
 md"""
-time ``ct`` $(@bind t Slider(0:0.1:14, default=6.0, show_value=true)) $(play_button(:t)) \
-switching time ``cT`` $(@bind T Slider(0.5:0.5:6, default=1.0, show_value=true))
+time ``ct`` (m) $(@bind t Slider(0:0.1:14, 6.0; play=4)) \
+switching time ``cT`` (m) $(@bind T Slider(0.5:0.5:6, 1.0))
+
+``E/c``: $(color_scale(0, 1, blues)) ``\quad`` circles: magnetic field lines
 """
 
 # ╔═╡ 973ab7a7-0390-461a-a5d1-11dd0c25f1a8
 let
-    L = 10
-    xs = range(-L, L, length=200)       # even, so no point lies on the wire
-    Ez = [switched(E, hypot(x, y), t, T) for y in xs, x in xs]
+    L = 10.0
+    xs = range(-L, L, length=300)           # even, so no point lies on the wire
+    s = range(0.02, 1.5L, length=1000)      # distance to the wire
+    field = [abs(switched(E, hypot(x, y), t, T)) for y in xs, x in xs]
 
-    # field lines are circles, with the same flux A between neighbors
-    s = range(0.02, 1.5L, length=3000)
-    As = switched.(A, s, t, T)
-    radii = [s[searchsortedlast(As, a, rev=true)] for a in 0.1:0.2:As[1]]
-    φ = [range(0, 2π, length=121); NaN]         # NaN separates the circles
+    # field lines are circles, with the same magnetic flux between neighbors
+    As = [switched(A, s, t, T) for s in s]
+    circles = [(NaN, NaN)]                  # NaN separates the circles
+    for a in 0.1:0.2:As[1]
+        r = s[searchsortedlast(As, a, rev=true)]
+        for φ in range(0, 2π, length=121)
+            push!(circles, (r * cos(φ), r * sin(φ)))
+        end
+        push!(circles, (NaN, NaN))
+    end
 
-    picture = heatmap(xs, xs, Ez; c=:coolwarm, clims=(-1, 1), xlims=(-L, L),
-                      ylims=(-L, L), ylabel=L"y", bottom_margin=-5Plots.mm)
-    plot!([r * cos(a) for r in radii for a in φ],
-          [r * sin(a) for r in radii for a in φ]; c=:black, lw=0.8)
+    fields = heatmap(xs, xs, paint(field, 0, 1, blues); yflip=false,
+                     xlims=(-L, L), ylims=(-L, L), xticks=no_ticks,
+                     ylabel=tex("y\\;(\\mathrm{m})"))
+    plot!(circles; c=:black, lw=0.8)
 
-    x = [-reverse(s); NaN; s]
+    x = [-reverse(s); s]
     I = clamp(t / T, 0, 1)
-    profile = plot(x, I ./ x; c=:gray, ls=:dash, lw=2, xlims=(-L, L),
-                   ylims=(-1.6, 1.6), xlabel=L"x")
-    plot!(x, sign.(x) .* switched.(B, abs.(x), t, T); c=:black, lw=2)
-    plot!(x, switched.(E, abs.(x), t, T); c=blue, lw=2)
-    legend_entry!(-9.5, -7.2, 1.3, L"\mathrm{quasistatic}\;B_y";
+    profile = plot(x, [abs(switched(E, abs(x), t, T)) for x in x]; c=blue, lw=2,
+                   fill=(0, 0.15), xlims=(-L, L), ylims=(0.0, 1.6),
+                   xlabel=tex("x\\;(\\mathrm{m})"),
+                   ylabel=tex("\\mathrm{field}\\;(μ_0 I_0 / 2π\\,\\mathrm{m})"))
+    plot!(x, [I / abs(x) for x in x]; c=:gray, ls=:dash, lw=2)
+    plot!(x, [switched(B, abs(x), t, T) for x in x]; c=:black, lw=2)
+    legend_entry!(-9.7, -7.9, 1.42, tex("B"); c=:black, lw=2)
+    legend_entry!(-9.7, -7.9, 1.18, tex("B\\;\\mathrm{quasistatic}");
                   c=:gray, lw=2, ls=:dash)
-    legend_entry!(-9.5, -7.2, 0.85, L"B_y"; c=:black, lw=2)
-    legend_entry!(-9.5, -7.2, 0.4, L"E_z/c"; c=blue, lw=2)
-    plot(picture, profile; layout=grid(2, 1, heights=[0.73, 0.27]), size=(490, 655))
+    legend_entry!(-9.7, -7.9, 0.94, tex("E/c"); c=blue, lw=2)
+    picture(plot(fields, profile; size=(470, 670),
+                 layout=grid(2, 1, heights=[0.67, 0.33])))
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
-LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
+AbstractPlutoDingetjes = "6e696c72-6542-2067-7265-42206c756150"
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
-PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 
 [compat]
-LaTeXStrings = "~1.4.1"
+AbstractPlutoDingetjes = "~1.4.1"
 Plots = "~1.41.11"
-PlutoUI = "~0.7.84"
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000002
@@ -166,7 +230,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "2c52673802d781d2f8d8f3cace0e981bfb6cb9e8"
+project_hash = "4559c0889c1626846be57acdaf5e6db249663f3e"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
@@ -332,11 +396,15 @@ uuid = "7b1f6079-737a-58dc-b8bc-7a2ca5c1b5ee"
 version = "1.11.0"
 
 [[deps.FixedPointNumbers]]
-deps = ["Random", "Statistics"]
-git-tree-sha1 = "59af96b98217c6ef4ae0dfe065ac7c20831d1a84"
+deps = ["Random"]
+git-tree-sha1 = "f17c93b5811e7f861842a2c15efbf67b631d3b4b"
 registries = "General"
 uuid = "53c48c17-4a7d-5ca2-90c5-79b7896eea93"
-version = "0.8.6"
+version = "0.9.4"
+weakdeps = ["Statistics"]
+
+    [deps.FixedPointNumbers.extensions]
+    FixedPointNumbersStatisticsExt = "Statistics"
 
 [[deps.Fontconfig_jll]]
 deps = ["Artifacts", "Bzip2_jll", "Expat_jll", "FreeType2_jll", "JLLWrappers", "Libdl", "Libuuid_jll", "Zlib_jll"]
@@ -426,27 +494,6 @@ git-tree-sha1 = "3373195b17beba7ccc1c82f00db9859e82f74c6b"
 registries = "General"
 uuid = "2e76f6c2-a576-52d4-95c1-20adfe4de566"
 version = "100.15002.0+0"
-
-[[deps.Hyperscript]]
-deps = ["Test"]
-git-tree-sha1 = "179267cfa5e712760cd43dcae385d7ea90cc25a4"
-registries = "General"
-uuid = "47d2ed2b-36de-50cf-bf87-49c2cf4b8b91"
-version = "0.0.5"
-
-[[deps.HypertextLiteral]]
-deps = ["Tricks"]
-git-tree-sha1 = "d1a86724f81bcd184a38fd284ce183ec067d71a0"
-registries = "General"
-uuid = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
-version = "1.0.0"
-
-[[deps.IOCapture]]
-deps = ["Logging", "Random"]
-git-tree-sha1 = "0ee181ec08df7d7c911901ea38baf16f755114dc"
-registries = "General"
-uuid = "b5f81e59-6552-4d32-b1f0-c071b021bf89"
-version = "1.0.0"
 
 [[deps.InteractiveUtils]]
 deps = ["Markdown"]
@@ -650,12 +697,6 @@ version = "1.0.6"
 uuid = "56ddb016-857b-54e1-b83d-db4d58db5568"
 version = "1.11.0"
 
-[[deps.MIMEs]]
-git-tree-sha1 = "c64d943587f7187e751162b3b84445bbbd79f691"
-registries = "General"
-uuid = "6c6e2e6c-3030-632d-7369-2d6c69616d65"
-version = "1.1.0"
-
 [[deps.MacroTools]]
 git-tree-sha1 = "8411b920f59d8c0e5bab56748e0619275dc13bbb"
 registries = "General"
@@ -809,13 +850,6 @@ version = "1.41.11"
     IJulia = "7073ff75-c697-5162-941a-fcdaad2a7d2a"
     ImageInTerminal = "d8c32880-2388-543b-8c61-d9f865259254"
     Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
-
-[[deps.PlutoUI]]
-deps = ["AbstractPlutoDingetjes", "Base64", "ColorTypes", "Dates", "Downloads", "FixedPointNumbers", "Hyperscript", "HypertextLiteral", "IOCapture", "InteractiveUtils", "Logging", "MIMEs", "Markdown", "Random", "Reexport", "URIs", "UUIDs"]
-git-tree-sha1 = "9869376035f47756b8b8e711fd0d06a06d51da6f"
-registries = "General"
-uuid = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
-version = "0.7.84"
 
 [[deps.PrecompileTools]]
 deps = ["Preferences"]
@@ -1037,19 +1071,6 @@ version = "0.1.1"
 deps = ["InteractiveUtils", "Logging", "Random", "Serialization"]
 uuid = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 version = "1.11.0"
-
-[[deps.Tricks]]
-git-tree-sha1 = "311349fd1c93a31f783f977a71e8b062a57d4101"
-registries = "General"
-uuid = "410a4b4d-49e4-4fbc-ab6d-cb71b17b3775"
-version = "0.1.13"
-
-[[deps.URIs]]
-deps = ["Serialization"]
-git-tree-sha1 = "ee4b889033ad0f46b3f32b0f43dd3609494beaed"
-registries = "General"
-uuid = "5c2747f8-b7ea-4ff2-ba2e-563bfd36b1d4"
-version = "1.8.0"
 
 [[deps.UUIDs]]
 deps = ["Random", "SHA"]
@@ -1420,8 +1441,7 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═24a1f658-31f2-4d3d-bc16-6e74fbc9c734
 # ╠═1ca1a55d-4dac-4fb5-a369-ddfab12353de
 # ╠═4bacda67-eb66-4e7e-8962-678d4f6ea75a
-# ╠═4bacda67-eb66-4e7e-8962-678d4f6ea75b
-# ╟─93b428f4-bd37-45a2-b5cc-a8332b01bfd8
+# ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═9b2b74f6-ed37-4aa7-a3df-5c5cf64fc65f
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002
