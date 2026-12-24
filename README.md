@@ -10,9 +10,23 @@ In this course, we will visualize and interactively explore electrodynamics conc
 
 ## Getting started
 
-1. **Install Julia.** Follow the instructions for your computer on https://julialang.org/downloads.
+1. **Install Julia.** Open a terminal and paste the line for your computer. Other options are listed on https://julialang.org/downloads.
 
-2. **Open the demonstrations.** Start Julia, paste this line, and press Enter:
+   Windows:
+
+   ```
+   winget install --name Julia --id 9NJNWW8PVKMN -e -s msstore
+   ```
+
+   macOS and Linux:
+
+   ```
+   curl -fsSL https://install.julialang.org | sh
+   ```
+
+2. **Start Julia.** Open a new terminal, type `julia`, and press Enter.
+
+3. **Open the demonstrations.** Paste this line in Julia and press Enter:
 
    ```julia
    include(download("https://raw.githubusercontent.com/cdebeule/electrodynamics/main/start.jl"))
@@ -20,16 +34,16 @@ In this course, we will visualize and interactively explore electrodynamics conc
 
    This installs Pluto and opens a menu in your browser. Click on a demonstration to run it.
 
-The first time takes a few minutes, because Julia has to install the packages. The next time, start Julia, press ↑ until you see the line again, and press Enter. To stop everything, press Ctrl + C in the Julia window.
+The first time takes a few minutes, because Julia has to install the packages. The next time, start Julia, press ↑ until you see the line again, and press Enter. To stop, press Ctrl + C in the terminal.
 
-The notebooks are saved in the folder `electrodynamics` in your home folder. You can change them as you like, because starting again only adds new notebooks. To get a fresh copy of a notebook, delete it and start again.
+The notebooks are saved in the folder `electrodynamics` in your home folder. You can change them as you like. When you start again, you get the newest version of the notebooks that you did not change. To get a fresh copy of a notebook, delete it and start again.
 
 ## Demonstrations
 
 <table>
 <tr>
 <td width="50%"><a href="pluto/two-charges-field.jl"><img src="figures/two-charges-field.png" width="150" align="left" alt="Field lines and equipotentials of two opposite charges"></a>2. Electrostatics 1<br><b><a href="pluto/two-charges-field.jl">Equipotentials and Field Lines of Two Point Charges</a></b><br>Move two point charges and see how their equipotentials and field lines change.</td>
-<td width="50%"><a href="pluto/laplace.jl"><img src="figures/laplace.png" width="150" align="left" alt="Electric potential of conductors that spell NCKU"></a>3. Electrostatics 2<br><b><a href="pluto/laplace.jl">Interactive Laplace equation</a></b><br>Draw conductors with the mouse and see the electric potential around them.</td>
+<td width="50%"><a href="pluto/laplace.jl"><img src="figures/laplace.png" width="150" align="left" alt="Electric potential of conductors that spell NCKU"></a>3. Electrostatics 2<br><b><a href="pluto/laplace.jl">Interactive Laplace equation</a></b><br>Draw conductors with the mouse and see the potential and the field lines around them.</td>
 </tr>
 <tr>
 <td><a href="pluto/dielectric-sphere.jl"><img src="figures/dielectric-sphere.png" width="150" align="left" alt="Field lines through a dielectric sphere"></a>4. Dielectric Matter<br><b><a href="pluto/dielectric-sphere.jl">Dielectric Sphere in a Uniform Electric Field</a></b><br>Change the dielectric constant of a sphere and see how it polarizes and screens the field.</td>
