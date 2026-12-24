@@ -36,7 +36,7 @@ In this course, we will visualize and interactively explore electrodynamics conc
 
 The first time takes a few minutes, because Julia has to install the packages. The next time, start Julia, press ↑ until you see the line again, and press Enter. To stop, press Ctrl + C in the terminal.
 
-The notebooks are saved in the folder `electrodynamics` in your home folder. You can change them as you like. When you start again, you get the newest version of the notebooks that you did not change. To get a fresh copy of a notebook, delete it and start again.
+The notebooks are saved in the folder `electrodynamics` in your home folder, and you can change them as you like. When you start again, they are automatically replaced by the newest version, and the notebooks that you changed are moved to the folder `old`. To keep working on your own version of a notebook, save it under another name.
 
 ## Demonstrations
 
@@ -51,7 +51,7 @@ The notebooks are saved in the folder `electrodynamics` in your home folder. You
 </tr>
 <tr>
 <td><a href="pluto/switching-on-current.jl"><img src="figures/switching-on-current.png" width="150" align="left" alt="Expanding field around a wire"></a>7. Electrodynamics<br><b><a href="pluto/switching-on-current.jl">Switching on a Current in a Long Wire</a></b><br>Watch the field of a wire build up at the speed of light, and compare it with the quasistatic approximation.</td>
-<td><a href="pluto/stress-tensor.jl"><img src="figures/stress-tensor.png" width="150" align="left" alt="Stress on a sphere around one of two charges"></a>8. Conservation Laws<br><b><a href="pluto/stress-tensor.jl">Maxwell Stress Tensor of Two Point Charges</a></b><br>Put a surface around a charge and read off the force from the field at the surface.</td>
+<td><a href="pluto/stress-tensor.jl"><img src="figures/stress-tensor.png" width="150" align="left" alt="Force on a plane between two charges"></a>8. Conservation Laws<br><b><a href="pluto/stress-tensor.jl">Maxwell Stress Tensor of Two Point Charges</a></b><br>Put a plane between two charges and read off the force between them from the field on the plane.</td>
 </tr>
 <tr>
 <td><a href="pluto/reflection-refraction.jl"><img src="figures/reflection-refraction.png" width="150" align="left" alt="Plane wave on an interface"></a>9. Electromagnetic Waves<br><b><a href="pluto/reflection-refraction.jl">Reflection and Refraction of a Plane Wave</a></b><br>Send a plane wave onto an interface and find Brewster's angle and total internal reflection.</td>
