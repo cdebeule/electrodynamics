@@ -100,63 +100,66 @@ end;
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
 begin
+    # Input on the page: its HTML, its value at the start, and what `value` makes of
+    # the number or text that the browser sends.
+    struct Input
+        html
+        default
+        value
+    end
+    Bonds.initial_value(i::Input) = i.default
+    Bonds.transform_value(i::Input, x) = i.value(x)
+    Base.show(io::IO, ::MIME{Symbol("text/html")}, i::Input) = print(io, i.html)
+
     # Slider through a list of values, with the value next to it.
     # With `play`, a button runs through them in that many seconds.
-    struct Slider
-        values
-        default
-        play
-    end
-    Slider(values, default; play=0) = Slider(values, default, play)
-    Bonds.initial_value(s::Slider) = s.default
-    Bonds.transform_value(s::Slider, k) = s.values[k]
-    Base.show(io::IO, ::MIME{Symbol("text/html")}, s::Slider) = print(io, """
+    Slider(values, default; play=0) = Input("""
     <span>
-    <input type="range" min="1" max="$(length(s.values))" value="$(findfirst(==(s.default), s.values))">
+    <input type="range" min="1" max="$(length(values))" value="$(findfirst(==(default), values))">
     <output></output>
-    $(s.play > 0 ? "<button>play</button>" : "")
+    <button $(play > 0 ? "" : "hidden")>play</button>
     <script>
     const span = currentScript.parentElement, [input, output, button] = span.children
-    const values = $(string.(s.values)), show = () => output.value = values[input.value - 1]
+    const values = $(string.(values)), show = () => output.value = values[input.value - 1]
     Object.defineProperty(span, "value", {get: () => input.valueAsNumber, set: k => { input.value = k; show() }})
     input.oninput = show
     show()
 
-    let start = null                // when the loop started, or null when paused
-    const loop = now => {
-        if (start === null) return
-        const k = Math.round(1 + (now - start) / $(1000s.play) % 1 * (input.max - 1))
-        if (k != input.value) { input.value = k; input.dispatchEvent(new Event("input", {bubbles: true})) }
-        requestAnimationFrame(loop)
-    }
-    const toggle = () => {
-        start = start === null ? performance.now() - (input.value - 1) / (input.max - 1) * $(1000s.play) : null
-        button.textContent = start === null ? "play" : "pause"
-        requestAnimationFrame(loop)
-    }
-    if (button.matches("button")) button.onclick = toggle
-    input.onpointerdown = () => { if (start !== null) toggle() }
-    invalidation.then(() => start = null)
-    </script>
-    </span>""")
+    // Julia compiles something at the first move, so we make one when the notebook is ready
+    const move = () => input.dispatchEvent(new Event("input", {bubbles: true}))
+    const busy = () => document.querySelector("pluto-cell.queued, pluto-cell.running")
+    const first = setInterval(() => { if (!busy()) { clearInterval(first); move() } }, 500)
 
-    # Picture of a plot, in a form that reaches the browser quickly.
+    let timer
+    const next = () => { input.value = input.value % input.max + 1; move() }
+    button.onclick = () => {
+        timer = timer ? clearInterval(timer) : setInterval(next, 1000 * $play / input.max)
+        button.textContent = timer ? "pause" : "play"
+    }
+    input.onpointerdown = () => { if (timer) button.click() }
+    invalidation.then(() => clearInterval(timer))
+    </script>
+    </span>""", default, k -> values[k])
+
     struct Picture
         data
     end
     Base.show(io::IO, ::MIME{Symbol("image/jpeg")}, p::Picture) = write(io, p.data)
 
-    function picture(plot)
-        file = touch(tempname() * ".jpg")
-        Plots.prepare_output(plot)
-        Plots.GR.emergencyclosegks()
-        withenv("GKSwstype" => "jpg", "GKS_FILEPATH" => file, "GKS_ENCODING" => "utf8") do
-            Plots.gr_display(plot, 1.5)
+    # Picture of a figure, in a form that reaches the browser quickly. We keep the
+    # pictures, so the second round of an animation is smoother.
+    pictures, file = Dict(), touch(tempname() * ".jpg")
+    function picture(figure, values...)
+        length(pictures) > 400 && empty!(pictures)
+        get!(pictures, (figure, values)) do
+            plot = figure(values...)
+            Plots.prepare_output(plot)
+            Plots.GR.emergencyclosegks()
+            withenv(() -> Plots.gr_display(plot, 1.5), "GKSwstype" => "jpg",
+                    "GKS_FILEPATH" => file, "GKS_ENCODING" => "utf8")
+            Plots.GR.emergencyclosegks()
+            Picture(read(file))
         end
-        Plots.GR.emergencyclosegks()
-        data = read(file)
-        rm(file)
-        Picture(data)
     end
 
     # Formula in the labels of a plot.
@@ -165,6 +168,12 @@ begin
     # Color for every value in `F`: the first color at `low`, and the last at `high`.
     paint(F, low, high, colors) =
         [colors[round(Int, 1 + 255 * clamp((f - low) / (high - low), 0, 1))] for f in F]
+
+    # Plot of a matrix of colors, from -L to L along both axes.
+    function image(colors, L; options...)
+        edges = range(-L, L, length=size(colors, 1) + 1)
+        heatmap(edges, edges, colors; yflip=false, xlims=(-L, L), ylims=(-L, L), options...)
+    end
 
     # Color scale between two numbers, to use in a text.
     function color_scale(low, high, colors)
@@ -178,7 +187,7 @@ begin
         series_annotations=[text(""), text(" " * label, size, :left)], style...)
 
     md"""
-    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, `paint` turns values into colors, and `legend_entry!` adds a line to the legend. Click on the eye to the left to see their code.
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a figure quickly enough to follow the sliders, `tex` writes a formula in a plot, `paint` turns values into colors, `image` shows a matrix of colors in a plot, `color_scale` shows which color stands for which value, and `legend_entry!` adds a line to the legend. Click on the eye to the left to see their code.
     """
 end
 
@@ -199,10 +208,7 @@ function figure(t, T)
     rings = paint([-switched(E, s, t, T) for s in h/4:h/2:1.5L], 0, 1, blues)
     centers = -L+h/2:h:L
     colors = [rings[ceil(Int, 2hypot(x, y) / h)] for y in centers, x in centers]
-    edges = range(-L, L, length=N+1)
-    fields = heatmap(edges, edges, colors; yflip=false, xlims=(-L, L),
-                     ylims=(-L, L), xticks=no_ticks,
-                     ylabel=tex("y\\;(\\mathrm{m})"))
+    fields = image(colors, L; xticks=no_ticks, ylabel=tex("y\\;(\\mathrm{m})"))
 
     # magnetic field lines, with arrows on every third one, and the wire
     radii = flux_circles(t, T, 1.5L)
@@ -215,48 +221,45 @@ function figure(t, T)
     scatter!([0.0], [0.0]; c=:orange, marker=(:circle, 8))
     scatter!([0.0], [0.0]; c=:black, marker=(:circle, 2))
 
-    # fields on the x axis
-    s = range(0.02, L, length=400)
-    x = [-reverse(s); NaN; s]
+    # fields on the x axis, to the right and to the left of the wire
+    s = range(0.001, L, length=400)
     By = [switched(B, r, t, T) for r in s]
     Ez = [switched(E, r, t, T) for r in s]
-    I = clamp(t / T, 0, 1)
-    profile = plot(x, [reverse(Ez); NaN; Ez]; c=blue, lw=2, fill=(0, 0.15),
+    quasistatic = clamp(t / T, 0, 1) ./ s   # field of the current at the time t
+    profile = plot([s -s], [Ez Ez]; c=blue, lw=2, fill=(0, 0.15),
                    xlims=(-L, L), ylims=(-1.4, 1.4),
                    xlabel=tex("x\\;(\\mathrm{m})"),
                    ylabel=tex("\\mathrm{field}\\;(μ_0 I_0 / 2π\\,\\mathrm{m})"))
     plot!([-L, L], [0.0, 0.0]; c=:gray, lw=1)
-    plot!(x, [I / xi for xi in x]; c=:gray, ls=:dash, lw=2)
-    plot!(x, [-reverse(By); NaN; By]; c=:black, lw=2)
+    plot!([s -s], [quasistatic -quasistatic]; c=:gray, ls=:dash, lw=2)
+    plot!([s -s], [By -By]; c=:black, lw=2)
     legend_entry!(-9.7, -7.9, 1.13, tex("B_y"); c=:black, lw=2)
     legend_entry!(-9.7, -7.9, 0.72, tex("B_y\\;\\mathrm{quasistatic}");
                   c=:gray, lw=2, ls=:dash)
     legend_entry!(-9.7, -7.9, 0.31, tex("E_z/c"); c=blue, lw=2)
-    picture(plot(fields, profile; size=(470, 660),
-                 layout=grid(2, 1, heights=[0.67, 0.33])))
+    plot(fields, profile; size=(470, 660), layout=grid(2, 1, heights=[0.67, 0.33]))
 end;
 
 # ╔═╡ 973ab7a7-0390-461a-a5d1-11dd0c25f1a0
-figure(t, T)
+picture(figure, t, T)
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e8
 # Layout of this page. The space of the sliders and the figure is kept free from the
 # start, so the text does not move when they appear.
 html"""<style>
 pluto-output h1 { font-size: 1.7rem }
-pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+pluto-output :is(p, li) { text-align: justify; hyphens: auto }
 pluto-output h3 + ul { margin-top: 0 }
 pluto-output p:has(bond) { text-align: left }
+pluto-output img { width: 470px }
 bond { white-space: nowrap }
 bond input { vertical-align: middle }
 bond input[type=range] { width: 130px }
 bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
-pluto-output img { width: 470px }
 [id$="39fd"] pluto-output { min-height: 49px }
 [id$="f1a0"] pluto-output { min-height: 665px }
 [id$="f1a0"]:not(.errored, :has(img)) pluto-output::before {
-    content: "The figure appears here when the notebook has started.";
-}
+    content: "The figure appears here when the notebook has started." }
 </style>"""
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001

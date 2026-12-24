@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Electrodynamics</title>
+<style>
+    :root { color-scheme: light dark }
+    body { max-width: 680px; margin: 40px auto; padding: 0 20px; font: 16px/1.5 system-ui, sans-serif }
+    h1, h2 { font-family: Georgia, serif; line-height: 1.2 }
+    h1 { padding-bottom: 4px; border-bottom: 2px solid #8886 }
+    p { text-align: justify; hyphens: auto }
+    .menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px }
+    .menu a { display: flex; gap: 12px; padding: 8px; border: 1px solid #8886; border-radius: 8px;
+              color: inherit; font-size: 13px; line-height: 1.35; text-decoration: none }
+    .menu a:hover { border-color: #5b6ce0; box-shadow: 0 0 0 1px #5b6ce0 }
+    .menu img { width: 120px; height: 120px; border-radius: 4px }
+    .menu small, .menu b { display: block; margin-bottom: 3px }
+    .menu small { opacity: 0.7 }
+    .menu b { font-size: 14px }
+</style>
+</head>
+<body>
+<h1>Electrodynamics</h1>
+<p>
+    Click on a demonstration to open it in a new tab. The first time, this takes a few minutes, because Julia
+    has to install the packages. The interactive Laplace equation does not need them, so you can start with that
+    one. After the first time, every demonstration opens in less than half a minute.
+</p>
+
+<div class="menu">
+<!-- start.jl puts a card here for every notebook that has a chapter in its first lines -->
+</div>
+
+<h2>Using a demonstration</h2>
+<p>
+    Move the sliders and the figure follows. Below the figure, you find what it shows, things to try, the theory,
+    and the code. You can change the code and run it with Shift + Enter, and Pluto then updates everything that
+    depends on it. Some of the code is hidden. Click on the eye to the left of a cell to see it.
+</p>
+<p>
+    The next time you start, you get the original notebooks back, and the ones that you changed are in the folder
+    <code>old</code>. To keep working on your own version, save it under another name.
+</p>
+<p>
+    Every demonstration keeps running until you stop it. To do so, click on the Pluto logo at the top and then on
+    the cross in front of its name. To stop everything, press Ctrl + C in the terminal.
+</p>
+</body>
+</html>
