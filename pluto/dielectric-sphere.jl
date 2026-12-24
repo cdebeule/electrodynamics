@@ -25,14 +25,17 @@ end
 begin
     using Plots, LaTeXStrings
     using PlutoUI: Slider, CheckBox
-    using PlutoUI.ExperimentalLayout: vbox, hbox
 
     blue, red = RGB(0.23, 0.30, 0.75), RGB(0.71, 0.02, 0.15)
-    ENV["GKS_WSTYPE"] = "nul"      # otherwise, every plot is drawn twice
-    default(framestyle=:box, grid=false, lw=1.3, colorbar=false, label=false,
-            legend=:outertop, legend_columns=2, legendfontsize=11, fg_legend=:white,
-            titlefontsize=12)
-end;
+    default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
+            legend=:outertop, legend_columns=2, legendfontsize=12,
+            fg_legend=:transparent, tickfontsize=10, guidefontsize=14,
+            overwrite_figure=false)
+    html"""<style>
+    bond input { vertical-align: middle }
+    bond output { min-width: 2.2em; transform: none !important }
+    </style>"""
+end
 
 # ╔═╡ f5d5e96e-edb8-4348-b3c2-7aa3b8eced22
 md"""
@@ -62,14 +65,10 @@ The surface is colored by the **bound charge** ``\sigma_b = \mathbf{P} \cdot \ha
 """
 
 # ╔═╡ 31a4d05b-5867-4ed6-a532-5aa033b066dd
-vbox([
-    hbox([
-        md"dielectric constant ``\varepsilon_r \,``",
-        md"$(@bind εr Slider([1:0.5:5; 6:10; 20; 50; 100; 1000], default=4.0, show_value=true))"]),
-    hbox([
-        md"applied field ``\,``",
-        md"$(@bind applied CheckBox(default=true))"])
-])
+md"""
+dielectric constant ``\varepsilon_r`` $(@bind εr Slider([1:0.5:5; 6:10; 20; 50; 100; 1000], default=4.0, show_value=true)) \
+applied field $(@bind applied CheckBox(default=true))
+"""
 
 # ╔═╡ ff0fb333-6248-4e0d-829d-c022a50f2f65
 f(r) = r < 1 ? 1.0 : 1 / r^3;
@@ -82,7 +81,7 @@ stream(x, z, α, E0) = (α * f(hypot(x, z)) + E0 / 2) * x^2;
 
 # ╔═╡ 6d516cfd-a8fb-41ab-b474-96bbce7bb8aa
 let
-    xs = zs = range(-2.5, 2.5, length=200)
+    xs = zs = range(-2.5, 2.5, length=150)
     α = (εr - 1) / (εr + 2)
     V = [potential(x, z, α, applied) for x in xs, z in zs]
     ψ = [stream(x, z, α, applied) for x in xs, z in zs]
@@ -90,13 +89,14 @@ let
     E = round(applied - α, digits=2)
 
     plot(cos.(θ), sin.(θ); seriestype=:shape, c=:gray92, lw=0, clims=(-3.2, 3.2),
-         size=(560, 600), aspect_ratio=:equal, xlims=(-2.5, 2.5), ylims=(-2.5, 2.5),
-         xlabel=L"z/R", ylabel=L"x/R", title=L"E_z = %$E \, E_0 \;\mathrm{inside}")
+         size=(560, 600), aspect_ratio=:equal,
+         xlims=(-2.5, 2.5), ylims=(-2.5, 2.5), xlabel=L"z/R", ylabel=L"x/R",
+         title=L"E_z = {%$E} \, E_0 \;\mathrm{inside}", titlefontsize=14)
     contour!(zs, xs, V; levels=-3:0.2:3, c=blue)
     contour!(zs, xs, ψ; levels=[(0.2k - 0.1)^2 / 2 for k in 1:13], c=red)
     plot!(cos.(θ), sin.(θ); line_z=3.2α * cos.(θ), c=:coolwarm, lw=7)
-    plot!([NaN], [NaN]; c=blue, label=L"V(x,z)")
-    plot!([NaN], [NaN]; c=red, label=L"\psi(x,z)")
+    plot!([NaN], [NaN]; c=blue, label=L"\;V(x,z)\qquad")
+    plot!([NaN], [NaN]; c=red, label=L"\;\psi(x,z)")
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001

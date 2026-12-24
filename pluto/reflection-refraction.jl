@@ -25,15 +25,17 @@ end
 begin
     using Plots, LaTeXStrings
     using PlutoUI: Slider, Select
-    using PlutoUI.ExperimentalLayout: vbox, hbox
-    using HypertextLiteral: @htl
-    using AbstractPlutoDingetjes: Bonds
 
     blue, orange = RGB(0.0, 0.0, 0.55), RGB(0.85, 0.45, 0.05)
-    ENV["GKS_WSTYPE"] = "nul"      # otherwise, every plot is drawn twice
-    default(framestyle=:box, grid=false, lw=1.3, colorbar=false, label=false,
-            fg_legend=:transparent, bg_legend=:transparent, fmt=:png, dpi=150)
-end;
+    default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
+            tickfontsize=10, guidefontsize=14, overwrite_figure=false,
+            fmt=:png, dpi=150)
+    html"""<style>
+    bond input { vertical-align: middle }
+    bond output { min-width: 2.2em; transform: none !important }
+    pluto-output img { max-width: 480px }
+    </style>"""
+end
 
 # ╔═╡ a5c561f2-aced-429e-a66e-fbfa00600d39
 md"""
@@ -62,7 +64,7 @@ The arrows show the directions of the waves, thicker for a wave that carries mor
 """
 
 # ╔═╡ f8ddc4a5-97ae-4e1d-885a-c27de3ef109a
-"Wave vectors in units of `ω/c`, and the reflection coefficient, for `θ` in degrees."
+"Wave vectors in units of `ω/c`, and the reflection coefficient, `θ` in degrees."
 function scattering(θ, n1, n2, polarization)
     kx, k1z = n1 * sind(θ), n1 * cosd(θ)
     k2z = sqrt(complex(n2^2 - kx^2))        # imaginary beyond the critical angle
@@ -71,122 +73,108 @@ function scattering(θ, n1, n2, polarization)
 end;
 
 # ╔═╡ 4b81c85b-39e9-40e8-8a1f-5c2d639a8021
-"Field normal to the plane of incidence, for `x` and `z` in vacuum wavelengths."
-function wave_field(x, z, (; kx, k1z, k2z, r))
-    z < 0 ? cispi(2(kx*x + k1z*z)) + r * cispi(2(kx*x - k1z*z)) :
-            (1 + r) * cispi(2(kx*x + k2z*z))
+"Field along `z`, in vacuum wavelengths. Along `x`, all waves are the same."
+along_z(z, (; k1z, k2z, r)) =
+    z < 0 ? cispi(2k1z*z) + r * cispi(-2k1z*z) : (1 + r) * cispi(2k2z*z);
+
+# ╔═╡ 4b81c85b-39e9-40e8-8a1f-5c2d639a8022
+"Outline of an arrow from `a` to `b`. A short arrow is also thinner."
+function arrow(a, b, width)
+    len = hypot((b .- a)...) + eps()
+    along = (b .- a) ./ len
+    across = (-along[2], along[1])
+    w, head = min(width, len / 4) / 2, min(0.1 + 3width, 0.6len)
+    base = b .- head .* along                       # where the head starts
+    [a .- w .* across, base .- w .* across, base .- 0.4head .* across, b,
+     base .+ 0.4head .* across, base .+ w .* across, a .+ w .* across, (NaN, NaN)]
+end;
+
+# ╔═╡ 4b81c85b-39e9-40e8-8a1f-5c2d639a8023
+"Legend entry at height `y`, with a line sample from `x1` to `x2`."
+function legend_entry!(x1, x2, y, label; style...)
+    plot!([x1, x2], [y, y]; style...)
+    annotate!(x2 + (x2 - x1) / 5, y, text(label, 12, :left))
 end;
 
 # ╔═╡ 4672f145-9748-4ace-be42-f69510fa5067
 begin
-    "A slider for the time with a play button, which runs through `values` in `seconds`."
-    struct TimeSlider
-        values::AbstractRange
-        default::Float64
-        seconds::Float64
-    end
-
-    TimeSlider(values, default; seconds=4) = TimeSlider(values, default, seconds)
-
-    Bonds.initial_value(s::TimeSlider) = s.default
-
-    Base.show(io::IO, m::MIME"text/html", s::TimeSlider) = show(io, m, @htl("""
-    <span style="white-space: nowrap">
-    <input type="range" min=$(first(s.values)) max=$(last(s.values)) step=$(step(s.values)) value=$(s.default)>
-    <output style="display: inline-block; width: 2.3em; font: 15px system-ui, sans-serif"></output>
-    <button>play</button>
+    "Button that moves the slider of a variable through its values in `seconds`, in a loop."
+    play_button(variable; seconds=4) = HTML("""
+    <button style="width: 4em">play</button>
     <script>
-    const span = currentScript.parentElement, [input, output, button] = span.children
-    const min = +input.min, max = +input.max, digits = input.step.split(".")[1]?.length ?? 0
-    let start = null                            // start of the loop, or null when paused
+    const button = currentScript.previousElementSibling, time = $(1000seconds)
+    const slider = document.querySelector("bond[def=$variable] input")
+    let start = null                // when the loop started, or null when paused
     const play = now => {
         if (start === null) return
-        input.value = min + ((now - start) / $(1000s.seconds)) % 1 * (max - min)
-        input.dispatchEvent(new Event("input", {bubbles: true}))
+        slider.value = 1 + (now - start) / time % 1 * (slider.max - 1)
+        slider.dispatchEvent(new Event("input", {bubbles: true}))
         requestAnimationFrame(play)
     }
-    input.oninput = () => { span.value = +input.value; output.textContent = span.value.toFixed(digits) }
-    input.onpointerdown = () => { start = null; button.textContent = "play" }
     button.onclick = () => {
-        const fraction = (input.value - min) / (max - min)
-        start = start === null ? performance.now() - fraction * $(1000s.seconds) : null
+        start = start === null ? performance.now() - (slider.value - 1) / (slider.max - 1) * time : null
         button.textContent = start === null ? "play" : "pause"
         requestAnimationFrame(play)
     }
-    input.oninput()
+    slider.addEventListener("pointerdown", () => { if (start !== null) button.click() })
     invalidation.then(() => start = null)
     </script>
-    </span>
-    """))
+    """)
 
     md"""
-    **Time slider.** `TimeSlider` is a slider with a button that plays the time in a loop.
+    **Play button.** `play_button` moves the slider of a variable through its values, in a loop.
     """
 end
 
 # ╔═╡ 6084de26-9136-4c80-9a1e-24c4c90f67aa
-vbox([
-    html"<style>pluto-output img { max-width: 480px }</style>",     # size of the plot
-    hbox([
-        md"``\theta_I \,``",
-        md"$(@bind θ Slider(0:89, default=45, show_value=true))",
-        md"``\quad n_1 \,``",
-        md"$(@bind n1 Slider(1:0.1:2.5, default=1.0, show_value=true))",
-        md"``\quad n_2 \,``",
-        md"$(@bind n2 Slider(1:0.1:2.5, default=1.5, show_value=true))"]),
-    hbox([
-        md"polarization ``\,``",
-        md"""$(@bind polarization Select(["s", "p"]))""",
-        md"``\quad`` time ``\omega t / 2\pi \,``",
-        md"$(@bind t TimeSlider(0:0.02:1, 0.0))"])
-])
+md"""
+``\theta_I`` $(@bind θ Slider(0:89, default=45, show_value=true)) ``\quad n_1`` $(@bind n1 Slider(1:0.1:2.5, default=1.0, show_value=true)) ``\quad n_2`` $(@bind n2 Slider(1:0.1:2.5, default=1.5, show_value=true)) \
+polarization $(@bind polarization Select(["s", "p"])) ``\quad`` time ``\omega t / 2\pi`` $(@bind t Slider(0:0.02:1, default=0.0, show_value=true)) $(play_button(:t))
+"""
 
 # ╔═╡ 2f8d6881-2d9f-4b8e-a31c-719be1b540ea
 let
     L = 3
     zs = xs = range(-L, L, length=200)      # in units of the vacuum wavelength
     wave = scattering(θ, n1, n2, polarization)
-    F = [real(wave_field(x, z, wave) * cispi(-2t)) for x in xs, z in zs]
+    (; kx, k1z, k2z, r) = wave
+    F = [real(f * g) for f in cispi.(2kx * xs .- 2t), g in along_z.(zs, Ref(wave))]
 
     picture = heatmap(zs, xs, F; c=:coolwarm, clims=(-2, 2),
                       xlims=(-L, L), ylims=(-L, L),
                       xlabel=L"z/\lambda_0", ylabel=L"x/\lambda_0",
-                      bottom_margin=-5Plots.mm)
+                      top_margin=5Plots.mm, bottom_margin=-5Plots.mm)
     vline!([0]; c=:black)
-    (; kx, k1z, k2z, r) = wave
     R = abs2(r)
     for (kz, power, start) in ((k1z, 1, -1), (-k1z, R, 0), (real(k2z), 1 - R, 0))
         power < 1e-3 && continue
-        z, x = 2kz / hypot(kz, kx), 2kx / hypot(kz, kx)
-        plot!([start, start + 1] * z, [start, start + 1] * x; c=:black,
-              lw=4sqrt(power), arrow=arrow(:closed, 0.15, 0.1))
+        ray = 2 .* (kz, kx) ./ hypot(kz, kx)
+        plot!(arrow(start .* ray, (start + 1) .* ray, 0.09sqrt(power));
+              seriestype=:shape, c=:black, lw=0)
     end
-    annotate!([(-2.7, 2.7, text(L"n_1", 13)), (2.7, 2.7, text(L"n_2", 13))])
+    annotate!(-L/2, 1.06L, text(L"n_1 = %$n1", 12))
+    annotate!(L/2, 1.06L, text(L"n_2 = %$n2", 12))
 
     angles = 0:0.25:90
     Rs = [abs2(scattering(a, n1, n2, "s").r) for a in angles]
     Rp = [abs2(scattering(a, n1, n2, "p").r) for a in angles]
-    curves = plot(angles, Rs; c=orange, label=L"R_s", legend=:topleft,
-                  lw=polarization == "s" ? 2.5 : 1, xlims=(0, 90), ylims=(0, 1.04),
-                  xlabel=L"\theta_I", xticks=(0:15:90, string.(0:15:90, "°")))
-    plot!(angles, Rp; c=blue, ls=:dash, label=L"R_p",
-          lw=polarization == "p" ? 2.5 : 1)
+    curves = plot(angles, [Rs Rp]; c=[orange blue], ls=[:solid :dash], lw=2,
+                  xlims=(0, 90), ylims=(0, 1.04), xlabel=L"\theta_I",
+                  xticks=(0:15:90, string.(0:15:90, "°")))
+    legend_entry!(2, 12, 0.9, L"R_s"; c=orange, lw=2)
+    legend_entry!(2, 12, 0.7, L"R_p"; c=blue, lw=2, ls=:dash)
     scatter!([θ], [R]; c=polarization == "s" ? orange : blue, markersize=6)
-    plot(picture, curves; layout=grid(2, 1, heights=[0.73, 0.27]), size=(480, 680))
+    plot(picture, curves; layout=grid(2, 1, heights=[0.73, 0.27]), size=(480, 698))
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
-AbstractPlutoDingetjes = "6e696c72-6542-2067-7265-42206c756150"
-HypertextLiteral = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
 LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
 PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 
 [compat]
-AbstractPlutoDingetjes = "~1.4.1"
-HypertextLiteral = "~1.0.0"
 LaTeXStrings = "~1.4.1"
 Plots = "~1.41.11"
 PlutoUI = "~0.7.84"
@@ -198,7 +186,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "9193f58390489d3513f4f54e2bf51b24066a59cf"
+project_hash = "2c52673802d781d2f8d8f3cace0e981bfb6cb9e8"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
@@ -1449,6 +1437,8 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═2f8d6881-2d9f-4b8e-a31c-719be1b540ea
 # ╠═f8ddc4a5-97ae-4e1d-885a-c27de3ef109a
 # ╠═4b81c85b-39e9-40e8-8a1f-5c2d639a8021
+# ╠═4b81c85b-39e9-40e8-8a1f-5c2d639a8022
+# ╠═4b81c85b-39e9-40e8-8a1f-5c2d639a8023
 # ╟─4672f145-9748-4ace-be42-f69510fa5067
 # ╠═e713ad0e-c142-43bd-8721-de61104a1d07
 # ╟─00000000-0000-0000-0000-000000000001

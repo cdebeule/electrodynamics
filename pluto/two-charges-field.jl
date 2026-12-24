@@ -25,13 +25,17 @@ end
 begin
     using Plots, LaTeXStrings
     using PlutoUI: Slider
-    using PlutoUI.ExperimentalLayout: vbox, hbox
 
     blue, red = RGB(0.23, 0.30, 0.75), RGB(0.71, 0.02, 0.15)
-    ENV["GKS_WSTYPE"] = "nul"      # otherwise, every plot is drawn twice
-    default(framestyle=:box, grid=false, lw=1.3, colorbar=false, label=false,
-            legend=:outertop, legend_columns=2, legendfontsize=11, fg_legend=:white)
-end;
+    default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
+            legend=:outertop, legend_columns=2, legendfontsize=12,
+            fg_legend=:transparent, tickfontsize=10, guidefontsize=14,
+            overwrite_figure=false)
+    html"""<style>
+    bond input { vertical-align: middle }
+    bond output { min-width: 2.2em; transform: none !important }
+    </style>"""
+end
 
 # ╔═╡ fdeb7b6a-d172-4849-89d8-4ad879521d05
 md"""
@@ -57,38 +61,34 @@ The notebook below evaluates these fields on a grid and plots equipotential cont
 """
 
 # ╔═╡ 6ee78a6b-6e0f-45fd-a670-65dc7108445f
-vbox([
-    hbox([
-        md"``q_1 \,``",
-        md"$(@bind q1 Slider(-1:0.1:1, default=1.0, show_value=true))",
-        md"``\quad x_1 \,``",
-        md"$(@bind x1 Slider(-1:0.1:0, default=-1.0, show_value=true))"]),
-    hbox([
-        md"``q_2 \,``",
-        md"$(@bind q2 Slider(-1:0.1:1, default=1.0, show_value=true))",
-        md"``\quad x_2 \,``",
-        md"$(@bind x2 Slider(0:0.1:1, default=1.0, show_value=true))"]),
-    hbox([
-        md"number of contour levels ``\,``",
-        md"$(@bind nl Slider(10:5:40, default=20, show_value=true))"])
-])
-
-# ╔═╡ 4f6d58fd-09b8-47dc-8a00-80051f6781ed
-struct Charge
-    q::Float64
-    x::Float64
-end
+md"""
+``q_1`` $(@bind q1 Slider(-1:0.1:1, default=1.0, show_value=true)) ``\quad x_1`` $(@bind x1 Slider(-1:0.1:0, default=-1.0, show_value=true)) \
+``q_2`` $(@bind q2 Slider(-1:0.1:1, default=1.0, show_value=true)) ``\quad x_2`` $(@bind x2 Slider(0:0.1:1, default=1.0, show_value=true)) \
+number of contour levels $(@bind nl Slider(10:5:40, default=20, show_value=true))
+"""
 
 # ╔═╡ 2b42cd4b-ce18-4d6c-99a9-8c31a3e25639
-potential(x, y, charges) = sum(c.q / hypot(x - c.x, y) for c in charges);
+potential(x, y, charges) = sum(q / hypot(x - a, y) for (q, a) in charges);
 
 # ╔═╡ 24b96da1-317f-47ff-9158-4614d18668af
-stream(x, y, charges) = sum(c.q * (x - c.x) / hypot(x - c.x, y) for c in charges);
+stream(x, y, charges) = sum(q * (x - a) / hypot(x - a, y) for (q, a) in charges);
+
+# ╔═╡ 4f6d58fd-09b8-47dc-8a00-80051f6781ed
+"Mark each charge `(q, x)` on the `x` axis with its sign."
+function draw_charges!(charges)
+    for (q, x) in charges
+        iszero(q) && continue
+        scatter!([x], [0]; c=q > 0 ? :black : :white, markersize=10)
+        scatter!([x], [0]; c=q > 0 ? :white : :black, markerstrokewidth=2,
+                 marker=(q > 0 ? :cross : :hline, 6))
+    end
+    current()
+end;
 
 # ╔═╡ c6567aa1-a53e-4cde-849e-bf066802c0a9
 let
-    xs = ys = range(-2, 2, length=200)      # even, so no point lies on a charge
-    charges = (Charge(q1, x1), Charge(q2, x2))
+    xs = ys = range(-2, 2, length=150)      # even, so no point lies on a charge
+    charges = ((q1, x1), (q2, x2))
     V = [potential(x, y, charges) for y in ys, x in xs]
     ψ = [stream(x, y, charges) for y in ys, x in xs]
     Δ = 4 / nl
@@ -96,15 +96,9 @@ let
     contour(xs, ys, V; levels=-3:Δ:3, c=blue, size=(560, 580), aspect_ratio=:equal,
             xlims=(-2, 2), ylims=(-2, 2), xlabel=L"x", ylabel=L"y")
     contour!(xs, ys, ψ; levels=-2+Δ/2:Δ:2, c=red)
-    plot!([NaN], [NaN]; c=blue, label=L"V(x,y)")
-    plot!([NaN], [NaN]; c=red, label=L"\psi(x,y)")
-    for c in charges
-        iszero(c.q) && continue
-        sign, dark, light = c.q > 0 ? ("+", :black, :white) : ("−", :white, :black)
-        scatter!([c.x], [0]; c=dark, markersize=9)
-        annotate!(c.x, 0, text(sign, 13, light))
-    end
-    current()
+    plot!([NaN], [NaN]; c=blue, label=L"\;V(x,y)\qquad")
+    plot!([NaN], [NaN]; c=red, label=L"\;\psi(x,y)")
+    draw_charges!(charges)
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
@@ -1375,9 +1369,9 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╟─fdeb7b6a-d172-4849-89d8-4ad879521d05
 # ╟─6ee78a6b-6e0f-45fd-a670-65dc7108445f
 # ╠═c6567aa1-a53e-4cde-849e-bf066802c0a9
-# ╠═4f6d58fd-09b8-47dc-8a00-80051f6781ed
 # ╠═2b42cd4b-ce18-4d6c-99a9-8c31a3e25639
 # ╠═24b96da1-317f-47ff-9158-4614d18668af
+# ╠═4f6d58fd-09b8-47dc-8a00-80051f6781ed
 # ╠═bf739f8c-4576-40c0-81b3-f48dbfa3e8ea
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

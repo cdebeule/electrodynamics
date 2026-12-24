@@ -25,13 +25,15 @@ end
 begin
     using Plots, LaTeXStrings
     using PlutoUI: Slider
-    using PlutoUI.ExperimentalLayout: vbox, hbox
 
     blue, red = RGB(0.23, 0.30, 0.75), RGB(0.71, 0.02, 0.15)
-    ENV["GKS_WSTYPE"] = "nul"      # otherwise, every plot is drawn twice
-    default(framestyle=:box, grid=false, lw=1.3, colorbar=false, label=false,
-            titlefontsize=11)
-end;
+    default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
+            tickfontsize=10, guidefontsize=14, overwrite_figure=false)
+    html"""<style>
+    bond input { vertical-align: middle }
+    bond output { min-width: 2.2em; transform: none !important }
+    </style>"""
+end
 
 # ╔═╡ 498755b6-dcc1-4983-b06e-93ef5abb8228
 md"""
@@ -51,39 +53,29 @@ T_{ij} = \varepsilon_0 \left( E_i E_j - \frac{1}{2} \delta_{ij} E^2 \right)
 
 - Where the field is **parallel** to the surface, it pushes inward, like a compressed gas.
 
-The arrows show the force per unit area ``T_{ij} n_j``, red if it points outward and blue if it points inward. Their lengths are relative to the longest one. While the arrows depend on the surface, the total force does not, until the surface also encloses ``q_1``. The total force on both charges is zero, in accordance with Newton's third law.
+The arrows show the force per unit area ``T_{ij} n_j``, red if it points outward and blue if it points inward. Its magnitude is ``\varepsilon_0 E^2 / 2`` for any angle between the field and the surface, and the length of an arrow is proportional to ``E``.
+
+While the arrows depend on the surface, the total force does not, until the surface also encloses ``q_1``. The total force on both charges is zero, in accordance with Newton's third law.
 """
 
 # ╔═╡ 2c0077c9-1fe1-47d4-9302-427f4d1101d4
-vbox([
-    hbox([
-        md"``q_1 \,``",
-        md"$(@bind q1 Slider(-1:0.1:1, default=1.0, show_value=true))",
-        md"``\quad q_2 \,``",
-        md"$(@bind q2 Slider(-1:0.1:1, default=1.0, show_value=true))"]),
-    hbox([
-        md"radius ``\rho \,``",
-        md"$(@bind ρ Slider([0.3:0.1:1.9; 2.1:0.1:2.8], default=1.0, show_value=true))"])
-])
+md"""
+``q_1`` $(@bind q1 Slider(-1:0.1:1, default=1.0, show_value=true)) ``\quad q_2`` $(@bind q2 Slider(-1:0.1:1, default=1.0, show_value=true)) \
+radius ``\rho`` $(@bind ρ Slider([0.3:0.1:1.9; 2.1:0.1:2.8], default=1.0, show_value=true))
+"""
 
 # ╔═╡ da1c992a-d27c-4bd5-b480-12434dcdb4d1
 md"""
 The functions below use units where ``4\pi\varepsilon_0 = 1``. The **stream function** gives the field lines, as in the notebook on two point charges.
 """
 
-# ╔═╡ 51fbcb3d-726c-42e0-b9c0-2337f30dd12b
-struct Charge
-    q::Float64
-    x::Float64
-end
-
 # ╔═╡ 09fd73ea-62a6-428c-962e-1d377736d252
-stream(x, y, charges) = sum(c.q * (x - c.x) / hypot(x - c.x, y) for c in charges);
+stream(x, y, charges) = sum(q * (x - a) / hypot(x - a, y) for (q, a) in charges);
 
 # ╔═╡ 52d49cfe-3603-4881-896b-b668e27df284
 function field(x, y, charges)
-    Ex = sum(c.q * (x - c.x) / hypot(x - c.x, y)^3 for c in charges)
-    Ey = sum(c.q * y / hypot(x - c.x, y)^3 for c in charges)
+    Ex = sum(q * (x - a) / hypot(x - a, y)^3 for (q, a) in charges)
+    Ey = sum(q * y / hypot(x - a, y)^3 for (q, a) in charges)
     Ex, Ey
 end;
 
@@ -95,7 +87,7 @@ function traction(E, n)
 end;
 
 # ╔═╡ 044452f9-38ab-4434-bff9-6ba2a02320d8
-"Force along `x` on the charges inside a sphere around `x0`, summed over thin rings."
+"Force along `x` on the charges in a sphere around `x0`, summed over thin rings."
 function force(charges, x0, ρ; N=20_000)
     sum(1:N) do k
         θ = π * (k - 0.5) / N
@@ -105,36 +97,59 @@ function force(charges, x0, ρ; N=20_000)
     end
 end;
 
+# ╔═╡ 4b81c85b-39e9-40e8-8a1f-5c2d639a8022
+"Outline of an arrow from `a` to `b`. A short arrow is also thinner."
+function arrow(a, b, width)
+    len = hypot((b .- a)...) + eps()
+    along = (b .- a) ./ len
+    across = (-along[2], along[1])
+    w, head = min(width, len / 4) / 2, min(0.1 + 3width, 0.6len)
+    base = b .- head .* along                       # where the head starts
+    [a .- w .* across, base .- w .* across, base .- 0.4head .* across, b,
+     base .+ 0.4head .* across, base .+ w .* across, a .+ w .* across, (NaN, NaN)]
+end;
+
+# ╔═╡ 4f6d58fd-09b8-47dc-8a00-80051f6781ed
+"Mark each charge `(q, x)` on the `x` axis with its sign."
+function draw_charges!(charges)
+    for (q, x) in charges
+        iszero(q) && continue
+        scatter!([x], [0]; c=q > 0 ? :black : :white, markersize=10)
+        scatter!([x], [0]; c=q > 0 ? :white : :black, markerstrokewidth=2,
+                 marker=(q > 0 ? :cross : :hline, 6))
+    end
+    current()
+end;
+
 # ╔═╡ f29ed64d-a4f7-4c63-a7f1-f5e12b14c3fb
 let
-    charges = (Charge(q1, -1), Charge(q2, 1))
-    xs, ys = range(-2, 4, length=200), range(-3, 3, length=200)
+    charges = ((q1, -1), (q2, 1))
+    xs, ys = range(-2, 4, length=150), range(-3, 3, length=150)
     ψ = [stream(x, y, charges) for y in ys, x in xs]
     F = round(force(charges, 1, ρ), digits=3) + 0.0
     coulomb = ρ < 2 ? round(q1 * q2 / 2^2, digits=3) + 0.0 : 0.0
-
     enclosed = ρ < 2 ? "the enclosed charge" : "both charges"
+    title = "force on $enclosed: $F   (Coulomb's law: $coulomb)"
+
     contour(xs, ys, ψ; levels=-1.95:0.1:1.95, c=:gray75, lw=1, size=(560, 580),
-            aspect_ratio=:equal, xlims=(-2, 4), ylims=(-3, 3), xlabel=L"x",
-            ylabel=L"y", title="force on $enclosed: $F   (Coulomb's law: $coulomb)")
+            aspect_ratio=:equal, xlims=(-2, 4), ylims=(-3, 3),
+            xlabel=L"x", ylabel=L"y",
+            title=replace(title, "-" => "−"), titlefontsize=10)
     θ = range(0, 2π, length=181)
     plot!(1 .+ ρ * cos.(θ), ρ * sin.(θ); c=:black, lw=2)
 
-    normals = [(cospi(k / 20), sinpi(k / 20)) for k in 0:39]
-    stress = [traction(field(1 + ρ*nx, ρ*ny, charges), (nx, ny))
-              for (nx, ny) in normals]
-    scale = 0.9 / max(maximum(hypot(t...) for t in stress), eps())
-    for ((nx, ny), (tx, ty)) in zip(normals, stress)
-        plot!(1 .+ ρ*nx .+ [0, scale*tx], ρ*ny .+ [0, scale*ty]; lw=2,
-              arrow=arrow(:closed, 0.12, 0.08), c=tx*nx + ty*ny > 0 ? red : blue)
+    normals = [(cospi(k / 18), sinpi(k / 18)) for k in 0:35]
+    starts = [(1, 0) .+ ρ .* n for n in normals]
+    stress = [traction(field(p..., charges), n) for (p, n) in zip(starts, normals)]
+    vectors = [T ./ sqrt(hypot(T...) + eps()) for T in stress]  # length ∝ E
+    longest = maximum(v -> hypot(v...), vectors) + eps()
+    arrows = [arrow(p, p .+ v ./ longest, 0.025) for (p, v) in zip(starts, vectors)]
+    outward = [T[1]*n[1] + T[2]*n[2] > 0 for (T, n) in zip(stress, normals)]
+    for (selected, color) in ((outward, red), (.!outward, blue))
+        outlines = reduce(vcat, arrows[selected]; init=[(NaN, NaN)])
+        plot!(outlines; seriestype=:shape, c=color, lw=0)
     end
-    for c in charges
-        iszero(c.q) && continue
-        sign, dark, light = c.q > 0 ? ("+", :black, :white) : ("−", :white, :black)
-        scatter!([c.x], [0]; c=dark, markersize=9)
-        annotate!(c.x, 0, text(sign, 13, light))
-    end
-    current()
+    draw_charges!(charges)
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
@@ -1406,11 +1421,12 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╟─2c0077c9-1fe1-47d4-9302-427f4d1101d4
 # ╠═f29ed64d-a4f7-4c63-a7f1-f5e12b14c3fb
 # ╟─da1c992a-d27c-4bd5-b480-12434dcdb4d1
-# ╠═51fbcb3d-726c-42e0-b9c0-2337f30dd12b
 # ╠═09fd73ea-62a6-428c-962e-1d377736d252
 # ╠═52d49cfe-3603-4881-896b-b668e27df284
 # ╠═da7d5837-3032-4e44-a419-18ba29cb64af
 # ╠═044452f9-38ab-4434-bff9-6ba2a02320d8
+# ╠═4b81c85b-39e9-40e8-8a1f-5c2d639a8022
+# ╠═4f6d58fd-09b8-47dc-8a00-80051f6781ed
 # ╠═5447648b-1bc8-42af-8774-36b8a41d7386
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002
