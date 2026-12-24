@@ -30,18 +30,37 @@ begin
     default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
             legendfontsize=12, fg_legend=:transparent, tickfontsize=10,
             guidefontsize=14, overwrite_figure=false)
-    no_ticks = (Float64[], String[])        # `false` takes a second to compile
+    no_ticks = (Float64[], String[])
 end;
 
 # ╔═╡ d4cf410e-9c06-489b-9059-53435aaf5701
 md"""
-### Magnetic Field of Two Current Loops
+# Magnetic Field of Two Current Loops
 
-This notebook visualizes the magnetic field of **two coaxial current loops** with radius ``R``, a distance ``2d`` apart, on the ``xz`` plane. For equal currents and ``2d = R``, this is a **Helmholtz coil**.
+This notebook visualizes the magnetic field of **two coaxial current loops** with radius ``R``, a distance ``2d`` apart. Change the distance and the ratio of the currents.
+"""
 
-Because the configuration is axisymmetric about the ``z`` axis, the vector potential is ``\mathbf{A} = A(s,z) \, \hat{\boldsymbol{\phi}}``, and the problem reduces to one scalar field on the plane:
+# ╔═╡ d4cf410e-9c06-489b-9059-53435aaf5702
+md"""
+### What you see
 
-- The **magnetic flux** ``\Phi(s,z) = \oint \mathbf{A} \cdot d\mathbf{l} = 2\pi s A(s,z)`` through a circle of radius ``s`` around the axis. This flux stays the same when we move along a field line, so its level curves are the **magnetic field lines**. The flux between neighboring lines is always the same.
+The **magnetic field lines** are shown in red, with the same flux between neighboring lines. The loops are shown in orange. Where they cross the plane, the current flows toward us (•) or away from us (×).
+
+The lower plot shows the field on the axis, for each loop (dashed) and for both loops together (solid). The unit is ``\mu_0 I_1 / 2R``, the field of the first loop at its own center.
+
+### Things to try
+
+- Set ``I_2 = I_1`` and ``2d = R``. This is a **Helmholtz coil**, with a nearly uniform field around the center.
+
+- Move the loops further apart. The field in the middle is now weaker than close to the loops.
+
+- Reverse one current, ``I_2 = -I_1``. The field on the axis vanishes at the center, and changes linearly around it.
+
+### Theory
+
+The configuration is axisymmetric about the ``z`` axis, so the vector potential is ``\mathbf{A} = A(s,z) \, \hat{\boldsymbol{\phi}}``, and the problem reduces to one scalar field on the ``xz`` plane:
+
+- The **magnetic flux** ``\Phi(s,z) = \oint \mathbf{A} \cdot d\mathbf{l} = 2\pi s A(s,z)`` through a circle of radius ``s`` around the axis. This flux stays the same when we move along a field line, so its level curves are the magnetic field lines.
 
 For a single loop with current ``I`` at ``z = 0``, the vector potential in Coulomb gauge and the field on the axis are
 
@@ -51,21 +70,20 @@ A(s,z) = \frac{\mu_0 I}{4\pi} \int_0^{2\pi} \frac{R \cos\phi \, d\phi}{\sqrt{R^2
 B_z(0,z) = \frac{\mu_0 I}{2} \frac{R^2}{(R^2 + z^2)^{3/2}}
 ```
 
-and the fields of the two loops add up. The lower plot shows the field on the axis, for each loop (dashed) and for both loops together (solid), relative to the field ``\mu_0 I_1 / 2R`` at the center of the first loop. For a Helmholtz coil, the field is nearly uniform around the center.
+and the fields of the two loops add up.
 
-The loops are shown in orange. Where they cross the plane, the current flows toward us (•) or away from us (×).
-"""
+### Code
 
-# ╔═╡ 99530a80-256c-468e-a6d4-43010910d2b9
-md"""
-The functions below are for a single loop, and use its radius ``R`` as the unit of length and the field ``\mu_0 I / 2R`` at its center as the unit of field. The integral over ``\phi`` is replaced by a sum over 100 points on the loop. The points at ``\phi`` and ``-\phi`` contribute the same, so we only need 50 of them.
+The function `figure` makes the picture, with the functions that it uses below it. Change something and press Shift + Enter to see what happens. The code uses the radius ``R`` as the unit of length, and ``\mu_0 I_1 / 2R`` as the unit of field.
 """
 
 # ╔═╡ 8f8dd765-db2b-4ac6-92d7-f8b92e056de2
 const cosines = [cospi((k - 0.5) / 50) for k in 1:50];
 
 # ╔═╡ 6d0d9d32-0477-4781-ad2d-4cf0ce62e3ee
-# Flux through a circle of radius s at height z above the loop, divided by π.
+# Flux of a single loop through a circle of radius s at height z above it, divided
+# by π. The integral over ϕ is replaced by a sum over 100 points on the loop. The
+# points at ϕ and -ϕ contribute the same, so we only need 50 of them.
 function flux(s, z)
     Φ = 0.0
     for c in cosines
@@ -75,21 +93,8 @@ function flux(s, z)
 end;
 
 # ╔═╡ a31ffc88-5973-470b-8ec5-ba7b7c1da0cc
-# Field on the axis of the loop.
+# Field of a single loop on its axis.
 Bz(z) = 1 / (1 + z^2)^(3/2);
-
-# ╔═╡ a31ffc88-5973-470b-8ec5-ba7b7c1da0c0
-# Draw a loop with current I at height z, and mark where it crosses the plane.
-function draw_loop!(z, I)
-    iszero(I) && return
-    φ = range(0, 2π, length=61)
-    plot!([(z + 0.12cos(φ), sin(φ)) for φ in φ]; c=:orange, lw=3, alpha=0.6)
-    for x in (1.0, -1.0)
-        mark = I * x > 0 ? (:circle, 3) : (:xcross, 5)      # toward or away from us
-        scatter!([z], [x]; c=:orange, markersize=10)
-        scatter!([z], [x]; c=:black, marker=mark, markerstrokewidth=2)
-    end
-end;
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
 begin
@@ -139,8 +144,21 @@ begin
     legend_entry!(x1, x2, y, label; size=12, style...) = plot!([x1, x2], [y, y];
         series_annotations=[text(""), text(" " * label, size, :left)], style...)
 
+    # Draw a loop with current I at height z, and mark where it crosses the plane.
+    function draw_loop!(z, I)
+        iszero(I) && return
+        plot!([(z + 0.12cospi(k / 30), sinpi(k / 30)) for k in 0:60]; c=:orange, lw=3,
+              alpha=0.6)
+        for x in (1.0, -1.0)
+            mark = I * x > 0 ? (:circle, 3) : (:xcross, 5)      # toward or away from us
+            scatter!([z], [x]; c=:orange, markersize=10)
+            scatter!([z], [x]; c=:black, marker=mark, markerstrokewidth=2)
+        end
+    end
+
     md"""
-    **Slider and picture.** `Slider` lets you choose a value, and `picture` shows a plot quickly enough to follow it. $(HTML("<style>
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, `legend_entry!` adds a line to the legend, and `draw_loop!` draws a loop and its current. Click on the eye to the left to see their code. $(HTML("<style>
+    pluto-output h1 { font-size: 1.7rem }
     pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
     bond input { vertical-align: middle }
     bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
@@ -150,21 +168,21 @@ end
 
 # ╔═╡ 1d7878d4-42fe-4562-b601-452dca6ecb80
 md"""
-distance ``2d/R`` $(@bind D Slider(0.2:0.1:3, 1.0)) \
-current ratio ``I_2/I_1`` $(@bind I2 Slider(-1:0.1:1, 1.0))
+distance ``2d/R`` $(@bind D Slider(0.2:0.1:3, 1.0)) ``\quad`` current ratio ``I_2/I_1`` $(@bind I2 Slider(-1:0.1:1, 1.0))
 """
 
 # ╔═╡ a859a535-5865-4637-9ce9-35f53ef9cb24
-let
-    zs = collect(range(-2, 2, length=120))
-    Φ1 = [flux(abs(x), z + D/2) for x in zs, z in zs]
+function figure(D, I2)
+    xs = zs = collect(range(-2, 2, length=120))
+    Φ1 = [flux(abs(x), z + D/2) for x in xs, z in zs]
     Φ2 = Φ1[:, end:-1:1]                    # the other loop is its mirror image
-    lines = contour(zs, zs, Φ1 + I2 * Φ2; levels=-2.5:0.1:2.5, c=red,
+    lines = contour(zs, xs, Φ1 + I2 * Φ2; levels=-2.5:0.1:2.5, c=red,
                     xlims=(-2.0, 2.0), ylims=(-2.0, 2.0), xticks=no_ticks,
                     ylabel=tex("x/R"))
     draw_loop!(-D/2, 1)
     draw_loop!(D/2, I2)
 
+    # field on the axis
     B1 = [Bz(z + D/2) for z in zs]
     B2 = [I2 * Bz(z - D/2) for z in zs]
     profile = plot(zs, [B1 B2]; c=:gray, ls=:dash, xlims=(-2.0, 2.0),
@@ -174,7 +192,10 @@ let
     legend_entry!(-1.92, -1.6, 1.4, "one loop"; size=10, c=:gray, ls=:dash)
     picture(plot(lines, profile; size=(480, 647),
                  layout=grid(2, 1, heights=[0.73, 0.27])))
-end
+end;
+
+# ╔═╡ a859a535-5865-4637-9ce9-35f53ef9cb20
+figure(D, I2)
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1398,12 +1419,12 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╔═╡ Cell order:
 # ╟─d4cf410e-9c06-489b-9059-53435aaf5701
 # ╟─1d7878d4-42fe-4562-b601-452dca6ecb80
+# ╟─a859a535-5865-4637-9ce9-35f53ef9cb20
+# ╟─d4cf410e-9c06-489b-9059-53435aaf5702
 # ╠═a859a535-5865-4637-9ce9-35f53ef9cb24
-# ╟─99530a80-256c-468e-a6d4-43010910d2b9
 # ╠═6d0d9d32-0477-4781-ad2d-4cf0ce62e3ee
 # ╠═8f8dd765-db2b-4ac6-92d7-f8b92e056de2
 # ╠═a31ffc88-5973-470b-8ec5-ba7b7c1da0cc
-# ╠═a31ffc88-5973-470b-8ec5-ba7b7c1da0c0
 # ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═26008eab-7970-4151-bc81-8fac4f5d08a3
 # ╟─00000000-0000-0000-0000-000000000001
