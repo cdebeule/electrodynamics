@@ -23,33 +23,28 @@ end
 
 # ╔═╡ e713ad0e-c142-43bd-8721-de61104a1d07
 begin
-    using Plots, LaTeXStrings
-    using PlutoUI: Slider, Select
+    using Plots
+    using AbstractPlutoDingetjes: Bonds
 
     blue, orange = RGB(0.0, 0.0, 0.55), RGB(0.85, 0.45, 0.05)
+    coolwarm = cgrad(:coolwarm)[range(0, 1, length=256)]
     default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
-            tickfontsize=10, guidefontsize=14, overwrite_figure=false,
-            fmt=:png, dpi=150)
-    html"""<style>
-    bond input { vertical-align: middle }
-    bond output { min-width: 2.2em; transform: none !important }
-    pluto-output img { max-width: 480px }
-    </style>"""
-end
+            tickfontsize=10, guidefontsize=14, overwrite_figure=false)
+end;
 
 # ╔═╡ a5c561f2-aced-429e-a66e-fbfa00600d39
 md"""
 ### Reflection and Refraction of a Plane Wave
 
-This notebook visualizes a **plane wave** that falls on the interface ``z = 0`` between two nonmagnetic media with index of refraction ``n_1`` for ``z < 0`` and ``n_2`` for ``z > 0``.
+This notebook visualizes a **plane wave** that falls on the interface ``z = 0`` between two nonmagnetic media, with index of refraction ``n_1`` for ``z < 0`` and ``n_2`` for ``z > 0``.
 
-Because the media and the wave vectors are symmetric under ``y \to -y``, the two polarizations scatter independently, and for each of them the problem reduces to one scalar field on the plane of incidence:
+The plane of incidence, here the ``xz`` plane, is a mirror plane. The two polarizations therefore do not mix, and for each of them the problem reduces to one scalar field on this plane:
 
 - For **s polarization**, the electric field ``E_y`` normal to the plane of incidence.
 
 - For **p polarization**, the magnetic field ``B_y`` normal to the plane of incidence.
 
-This field is continuous at the interface, and with an incident wave of amplitude 1, it is given by
+This field is continuous at the interface. For an incident wave with amplitude 1, it is given by
 
 ```math
 \begin{cases}
@@ -58,13 +53,13 @@ e^{i(k_x x + k_{1z} z)} + r \, e^{i(k_x x - k_{1z} z)} & z < 0 \\
 \end{cases}
 ```
 
-with ``r`` the reflection coefficient from the Fresnel equations. The component ``k_x = (n_1 \omega/c) \sin\theta_I`` is the same for all waves, which gives Snell's law. If ``n_1 \sin\theta_I > n_2``, the component ``k_{2z}`` is imaginary and the field decays in the second medium.
+with ``r`` the reflection coefficient from the Fresnel equations. The component ``k_x = (n_1 \omega/c) \sin\theta_I`` along the interface is the same for all waves, which gives Snell's law. If ``n_1 \sin\theta_I > n_2``, the component ``k_{2z}`` is imaginary: all light is reflected, and the field in the second medium decays with the distance to the interface.
 
-The arrows show the directions of the waves, thicker for a wave that carries more power. The lower plot shows the reflectance ``R = |r|^2``. At **Brewster's angle**, ``R_p`` vanishes, and beyond the **critical angle**, all light is reflected.
+The arrows show the directions in which the waves travel, thicker for a wave that carries more power. The lower plot shows the reflectance ``R = |r|^2``, which is the fraction of the power that is reflected. For p polarization, it vanishes at **Brewster's angle**. Beyond the **critical angle**, it is 1 for both polarizations.
 """
 
 # ╔═╡ f8ddc4a5-97ae-4e1d-885a-c27de3ef109a
-"Wave vectors in units of `ω/c`, and the reflection coefficient, `θ` in degrees."
+# Wave vectors in units of ω/c, and the reflection coefficient, with θ in degrees.
 function scattering(θ, n1, n2, polarization)
     kx, k1z = n1 * sind(θ), n1 * cosd(θ)
     k2z = sqrt(complex(n2^2 - kx^2))        # imaginary beyond the critical angle
@@ -73,111 +68,175 @@ function scattering(θ, n1, n2, polarization)
 end;
 
 # ╔═╡ 4b81c85b-39e9-40e8-8a1f-5c2d639a8021
-"Field along `z`, in vacuum wavelengths. Along `x`, all waves are the same."
+# Field at x = 0 and t = 0 as a function of z, in vacuum wavelengths.
 along_z(z, (; k1z, k2z, r)) =
     z < 0 ? cispi(2k1z*z) + r * cispi(-2k1z*z) : (1 + r) * cispi(2k2z*z);
 
 # ╔═╡ 4b81c85b-39e9-40e8-8a1f-5c2d639a8022
-"Outline of an arrow from `a` to `b`. A short arrow is also thinner."
+# Outline of an arrow from a to b. A short arrow is also thinner.
 function arrow(a, b, width)
     len = hypot((b .- a)...) + eps()
     along = (b .- a) ./ len
     across = (-along[2], along[1])
-    w, head = min(width, len / 4) / 2, min(0.1 + 3width, 0.6len)
+    w, head = min(width, len / 4) / 2, min(4.5width, 0.6len)
     base = b .- head .* along                       # where the head starts
     [a .- w .* across, base .- w .* across, base .- 0.4head .* across, b,
      base .+ 0.4head .* across, base .+ w .* across, a .+ w .* across, (NaN, NaN)]
 end;
 
-# ╔═╡ 4b81c85b-39e9-40e8-8a1f-5c2d639a8023
-"Legend entry at height `y`, with a line sample from `x1` to `x2`."
-function legend_entry!(x1, x2, y, label; style...)
-    plot!([x1, x2], [y, y]; style...)
-    annotate!(x2 + (x2 - x1) / 5, y, text(label, 12, :left))
-end;
-
-# ╔═╡ 4672f145-9748-4ace-be42-f69510fa5067
+# ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
 begin
-    "Button that moves the slider of a variable through its values in `seconds`, in a loop."
-    play_button(variable; seconds=4) = HTML("""
-    <button style="width: 4em">play</button>
+    # Slider through a list of values, with the value next to it.
+    # With `play`, a button runs through them in that many seconds.
+    struct Slider
+        values
+        default
+        play
+    end
+    Slider(values, default; play=0) = Slider(values, default, play)
+    Bonds.initial_value(s::Slider) = s.default
+    Bonds.transform_value(s::Slider, k) = s.values[k]
+    Base.show(io::IO, ::MIME{Symbol("text/html")}, s::Slider) = print(io, """
+    <span>
+    <input type="range" min="1" max="$(length(s.values))" value="$(findfirst(==(s.default), s.values))">
+    <output></output>
+    $(s.play > 0 ? "<button>play</button>" : "")
     <script>
-    const button = currentScript.previousElementSibling, time = $(1000seconds)
-    const slider = document.querySelector("bond[def=$variable] input")
+    const span = currentScript.parentElement, [input, output, button] = span.children
+    const values = $(string.(s.values)), show = () => output.value = values[input.value - 1]
+    Object.defineProperty(span, "value", {get: () => input.valueAsNumber, set: k => { input.value = k; show() }})
+    input.oninput = show
+    show()
+
     let start = null                // when the loop started, or null when paused
-    const play = now => {
+    const loop = now => {
         if (start === null) return
-        slider.value = 1 + (now - start) / time % 1 * (slider.max - 1)
-        slider.dispatchEvent(new Event("input", {bubbles: true}))
-        requestAnimationFrame(play)
+        const k = Math.round(1 + (now - start) / $(1000s.play) % 1 * (input.max - 1))
+        if (k != input.value) { input.value = k; input.dispatchEvent(new Event("input", {bubbles: true})) }
+        requestAnimationFrame(loop)
     }
-    button.onclick = () => {
-        start = start === null ? performance.now() - (slider.value - 1) / (slider.max - 1) * time : null
+    const toggle = () => {
+        start = start === null ? performance.now() - (input.value - 1) / (input.max - 1) * $(1000s.play) : null
         button.textContent = start === null ? "play" : "pause"
-        requestAnimationFrame(play)
+        requestAnimationFrame(loop)
     }
-    slider.addEventListener("pointerdown", () => { if (start !== null) button.click() })
+    if (button.matches("button")) button.onclick = toggle
+    input.onpointerdown = () => { if (start !== null) toggle() }
     invalidation.then(() => start = null)
     </script>
-    """)
+    </span>""")
+
+    # Menu with a few choices.
+    struct Choice
+        values
+    end
+    Bonds.initial_value(c::Choice) = first(c.values)
+    Base.show(io::IO, ::MIME{Symbol("text/html")}, c::Choice) =
+        print(io, "<select><option>", join(c.values, "<option>"), "</select>")
+
+    # Picture of a plot, in a form that reaches the browser quickly.
+    struct Picture
+        data
+    end
+    Base.show(io::IO, ::MIME{Symbol("image/jpeg")}, p::Picture) = write(io, p.data)
+
+    function picture(plot)
+        file = touch(tempname() * ".jpg")
+        Plots.prepare_output(plot)
+        Plots.GR.emergencyclosegks()
+        withenv("GKSwstype" => "jpg", "GKS_FILEPATH" => file, "GKS_ENCODING" => "utf8") do
+            Plots.gr_display(plot, 1.5)
+        end
+        Plots.GR.emergencyclosegks()
+        data = read(file)
+        rm(file)
+        Picture(data)
+    end
+
+    # Formula in the labels of a plot.
+    tex(formula) = "\$" * formula * "\$"
+
+    # Color map of `F`: the colors from `low` to `high` for the values at the corners of the
+    # pixels. A pixel gets the average color of its corners, which makes sharp fronts smooth.
+    function paint(F, low, high, colors)
+        C = [colors[round(Int, clamp(1 + 255 * (f - low) / (high - low), 1, 256))] for f in F]
+        m, n = size(F) .- 1
+        [(C[i, j] + C[i+1, j] + C[i, j+1] + C[i+1, j+1]) / 4 for i in 1:m, j in 1:n]
+    end
+
+    # Color scale between two numbers, to use in a text.
+    function color_scale(low, high, colors)
+        steps = join(["rgb($(255c.r), $(255c.g), $(255c.b))" for c in colors[1:15:256]], ", ")
+        HTML("""<span style="font: 15px system-ui">$low <span style="display: inline-block; width: 8em;
+             height: 0.8em; border: 1px solid; background: linear-gradient(to right, $steps)"></span> $high</span>""")
+    end
+
+    # Entry at height `y` in the legend of a plot, with a line from `x1` to `x2`.
+    legend_entry!(x1, x2, y, label; size=12, style...) = plot!([x1, x2], [y, y];
+        series_annotations=[text(""), text(" " * label, size, :left)], style...)
 
     md"""
-    **Play button.** `play_button` moves the slider of a variable through its values, in a loop.
+    **Slider and picture.** `Slider` lets you choose a value, and `picture` shows a plot quickly enough to follow it. `paint` makes the color map. $(HTML("<style>
+    pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+    bond input { vertical-align: middle }
+    bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
+    pluto-output img { width: 470px }
+    </style>"))
     """
 end
 
 # ╔═╡ 6084de26-9136-4c80-9a1e-24c4c90f67aa
 md"""
-``\theta_I`` $(@bind θ Slider(0:89, default=45, show_value=true)) ``\quad n_1`` $(@bind n1 Slider(1:0.1:2.5, default=1.0, show_value=true)) ``\quad n_2`` $(@bind n2 Slider(1:0.1:2.5, default=1.5, show_value=true)) \
-polarization $(@bind polarization Select(["s", "p"])) ``\quad`` time ``\omega t / 2\pi`` $(@bind t Slider(0:0.02:1, default=0.0, show_value=true)) $(play_button(:t))
+``\theta_I`` $(@bind θ Slider(0:89, 45)) ``\quad n_1`` $(@bind n1 Slider(1:0.1:2.5, 1.0)) ``\quad n_2`` $(@bind n2 Slider(1:0.1:2.5, 1.5)) \
+polarization $(@bind polarization Choice(["s", "p"])) ``\quad`` time ``\omega t / 2\pi`` $(@bind t Slider(0:0.01:1, 0.0; play=4))
+
+``E_y`` (s) or ``B_y`` (p): $(color_scale(-2, 2, coolwarm))
 """
 
 # ╔═╡ 2f8d6881-2d9f-4b8e-a31c-719be1b540ea
 let
-    L = 3
-    zs = xs = range(-L, L, length=200)      # in units of the vacuum wavelength
+    L = 3.0
+    zs = xs = range(-L, L, length=401)      # in units of the vacuum wavelength
     wave = scattering(θ, n1, n2, polarization)
     (; kx, k1z, k2z, r) = wave
-    F = [real(f * g) for f in cispi.(2kx * xs .- 2t), g in along_z.(zs, Ref(wave))]
+    along_x = [cispi(2kx * x - 2t) for x in xs]
+    F = [real(f * g) for f in along_x, g in [along_z(z, wave) for z in zs]]
 
-    picture = heatmap(zs, xs, F; c=:coolwarm, clims=(-2, 2),
-                      xlims=(-L, L), ylims=(-L, L),
-                      xlabel=L"z/\lambda_0", ylabel=L"x/\lambda_0",
-                      top_margin=5Plots.mm, bottom_margin=-5Plots.mm)
-    vline!([0]; c=:black)
+    waves = heatmap(zs, xs, paint(F, -2, 2, coolwarm); yflip=false,
+                    xlims=(-L, L), ylims=(-L, L), xlabel=tex("z/λ_0"),
+                    ylabel=tex("x/λ_0"), bottom_margin=-3Plots.mm, titlefontsize=12,
+                    title=tex("n_1 = $n1\\qquad\\qquad\\quad n_2 = $n2"))
+    plot!([0.0, 0.0], [-L, L]; c=:black)
     R = abs2(r)
-    for (kz, power, start) in ((k1z, 1, -1), (-k1z, R, 0), (real(k2z), 1 - R, 0))
+    for (kz, power, start) in ((k1z, 1.0, -1), (-k1z, R, 0), (real(k2z), 1 - R, 0))
         power < 1e-3 && continue
         ray = 2 .* (kz, kx) ./ hypot(kz, kx)
-        plot!(arrow(start .* ray, (start + 1) .* ray, 0.09sqrt(power));
+        plot!(arrow(start .* ray, (start + 1) .* ray, 0.03 + 0.06sqrt(power));
               seriestype=:shape, c=:black, lw=0)
     end
-    annotate!(-L/2, 1.06L, text(L"n_1 = %$n1", 12))
-    annotate!(L/2, 1.06L, text(L"n_2 = %$n2", 12))
 
-    angles = 0:0.25:90
+    angles = 0.0:0.25:90.0
     Rs = [abs2(scattering(a, n1, n2, "s").r) for a in angles]
     Rp = [abs2(scattering(a, n1, n2, "p").r) for a in angles]
-    curves = plot(angles, [Rs Rp]; c=[orange blue], ls=[:solid :dash], lw=2,
-                  xlims=(0, 90), ylims=(0, 1.04), xlabel=L"\theta_I",
-                  xticks=(0:15:90, string.(0:15:90, "°")))
-    legend_entry!(2, 12, 0.9, L"R_s"; c=orange, lw=2)
-    legend_entry!(2, 12, 0.7, L"R_p"; c=blue, lw=2, ls=:dash)
+    curves = plot(angles, Rs; c=orange, lw=2, xlims=(0.0, 90.0), ylims=(0.0, 1.04),
+                  xticks=0:15:90, xlabel=tex("θ_I\\;(\\mathrm{degrees})"))
+    plot!(angles, Rp; c=blue, lw=2, ls=:dash)
+    legend_entry!(2.0, 12.0, 0.9, tex("R_s"); c=orange, lw=2)
+    legend_entry!(2.0, 12.0, 0.7, tex("R_p"); c=blue, lw=2, ls=:dash)
     scatter!([θ], [R]; c=polarization == "s" ? orange : blue, markersize=6)
-    plot(picture, curves; layout=grid(2, 1, heights=[0.73, 0.27]), size=(480, 698))
+    picture(plot(waves, curves; size=(470, 710),
+                 layout=grid(2, 1, heights=[0.7, 0.3])))
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
-LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
+AbstractPlutoDingetjes = "6e696c72-6542-2067-7265-42206c756150"
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
-PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 
 [compat]
-LaTeXStrings = "~1.4.1"
+AbstractPlutoDingetjes = "~1.4.1"
 Plots = "~1.41.11"
-PlutoUI = "~0.7.84"
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000002
@@ -186,7 +245,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "2c52673802d781d2f8d8f3cace0e981bfb6cb9e8"
+project_hash = "4559c0889c1626846be57acdaf5e6db249663f3e"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
@@ -352,11 +411,15 @@ uuid = "7b1f6079-737a-58dc-b8bc-7a2ca5c1b5ee"
 version = "1.11.0"
 
 [[deps.FixedPointNumbers]]
-deps = ["Random", "Statistics"]
-git-tree-sha1 = "59af96b98217c6ef4ae0dfe065ac7c20831d1a84"
+deps = ["Random"]
+git-tree-sha1 = "f17c93b5811e7f861842a2c15efbf67b631d3b4b"
 registries = "General"
 uuid = "53c48c17-4a7d-5ca2-90c5-79b7896eea93"
-version = "0.8.6"
+version = "0.9.4"
+weakdeps = ["Statistics"]
+
+    [deps.FixedPointNumbers.extensions]
+    FixedPointNumbersStatisticsExt = "Statistics"
 
 [[deps.Fontconfig_jll]]
 deps = ["Artifacts", "Bzip2_jll", "Expat_jll", "FreeType2_jll", "JLLWrappers", "Libdl", "Libuuid_jll", "Zlib_jll"]
@@ -446,27 +509,6 @@ git-tree-sha1 = "3373195b17beba7ccc1c82f00db9859e82f74c6b"
 registries = "General"
 uuid = "2e76f6c2-a576-52d4-95c1-20adfe4de566"
 version = "100.15002.0+0"
-
-[[deps.Hyperscript]]
-deps = ["Test"]
-git-tree-sha1 = "179267cfa5e712760cd43dcae385d7ea90cc25a4"
-registries = "General"
-uuid = "47d2ed2b-36de-50cf-bf87-49c2cf4b8b91"
-version = "0.0.5"
-
-[[deps.HypertextLiteral]]
-deps = ["Tricks"]
-git-tree-sha1 = "d1a86724f81bcd184a38fd284ce183ec067d71a0"
-registries = "General"
-uuid = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
-version = "1.0.0"
-
-[[deps.IOCapture]]
-deps = ["Logging", "Random"]
-git-tree-sha1 = "0ee181ec08df7d7c911901ea38baf16f755114dc"
-registries = "General"
-uuid = "b5f81e59-6552-4d32-b1f0-c071b021bf89"
-version = "1.0.0"
 
 [[deps.InteractiveUtils]]
 deps = ["Markdown"]
@@ -670,12 +712,6 @@ version = "1.0.6"
 uuid = "56ddb016-857b-54e1-b83d-db4d58db5568"
 version = "1.11.0"
 
-[[deps.MIMEs]]
-git-tree-sha1 = "c64d943587f7187e751162b3b84445bbbd79f691"
-registries = "General"
-uuid = "6c6e2e6c-3030-632d-7369-2d6c69616d65"
-version = "1.1.0"
-
 [[deps.MacroTools]]
 git-tree-sha1 = "8411b920f59d8c0e5bab56748e0619275dc13bbb"
 registries = "General"
@@ -829,13 +865,6 @@ version = "1.41.11"
     IJulia = "7073ff75-c697-5162-941a-fcdaad2a7d2a"
     ImageInTerminal = "d8c32880-2388-543b-8c61-d9f865259254"
     Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
-
-[[deps.PlutoUI]]
-deps = ["AbstractPlutoDingetjes", "Base64", "ColorTypes", "Dates", "Downloads", "FixedPointNumbers", "Hyperscript", "HypertextLiteral", "IOCapture", "InteractiveUtils", "Logging", "MIMEs", "Markdown", "Random", "Reexport", "URIs", "UUIDs"]
-git-tree-sha1 = "9869376035f47756b8b8e711fd0d06a06d51da6f"
-registries = "General"
-uuid = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
-version = "0.7.84"
 
 [[deps.PrecompileTools]]
 deps = ["Preferences"]
@@ -1057,19 +1086,6 @@ version = "0.1.1"
 deps = ["InteractiveUtils", "Logging", "Random", "Serialization"]
 uuid = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 version = "1.11.0"
-
-[[deps.Tricks]]
-git-tree-sha1 = "311349fd1c93a31f783f977a71e8b062a57d4101"
-registries = "General"
-uuid = "410a4b4d-49e4-4fbc-ab6d-cb71b17b3775"
-version = "0.1.13"
-
-[[deps.URIs]]
-deps = ["Serialization"]
-git-tree-sha1 = "ee4b889033ad0f46b3f32b0f43dd3609494beaed"
-registries = "General"
-uuid = "5c2747f8-b7ea-4ff2-ba2e-563bfd36b1d4"
-version = "1.8.0"
 
 [[deps.UUIDs]]
 deps = ["Random", "SHA"]
@@ -1438,8 +1454,7 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═f8ddc4a5-97ae-4e1d-885a-c27de3ef109a
 # ╠═4b81c85b-39e9-40e8-8a1f-5c2d639a8021
 # ╠═4b81c85b-39e9-40e8-8a1f-5c2d639a8022
-# ╠═4b81c85b-39e9-40e8-8a1f-5c2d639a8023
-# ╟─4672f145-9748-4ace-be42-f69510fa5067
+# ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═e713ad0e-c142-43bd-8721-de61104a1d07
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

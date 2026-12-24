@@ -23,19 +23,14 @@ end
 
 # ╔═╡ aa757522-1cc2-4ac7-bda7-e8e00cd11312
 begin
-    using Plots, LaTeXStrings
-    using PlutoUI: Slider, CheckBox
+    using Plots
+    using AbstractPlutoDingetjes: Bonds
 
     blue, red = RGB(0.23, 0.30, 0.75), RGB(0.71, 0.02, 0.15)
     default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
-            legend=:outertop, legend_columns=2, legendfontsize=12,
-            fg_legend=:transparent, tickfontsize=10, guidefontsize=14,
-            overwrite_figure=false)
-    html"""<style>
-    bond input { vertical-align: middle }
-    bond output { min-width: 2.2em; transform: none !important }
-    </style>"""
-end
+            legendfontsize=12, fg_legend=:transparent, tickfontsize=10,
+            guidefontsize=14, overwrite_figure=false)
+end;
 
 # ╔═╡ f5d5e96e-edb8-4348-b3c2-7aa3b8eced22
 md"""
@@ -43,13 +38,13 @@ md"""
 
 This notebook visualizes the field of a neutral **dielectric sphere** with radius ``R`` and dielectric constant ``\varepsilon_r`` in a uniform applied field ``E_0 \hat{\mathbf{z}}``, on the ``xz`` plane.
 
-Because the configuration is axisymmetric about the ``z`` axis, the problem again reduces to two scalar fields on the plane:
+Because the configuration is axisymmetric about the ``z`` axis, the problem reduces to two scalar fields on the plane:
 
 - The **electric potential** ``V(x,z)``, whose level curves are the **equipotentials**.
 
-- The **stream function** ``\psi(x,z)``, defined so that its level curves are the **field lines of** ``\mathbf{D}``. There is no free charge, so these lines cross the surface without a break. On either side, ``\mathbf{E}`` points along ``\mathbf{D}``.
+- The **stream function** ``\psi(x,z)``, whose level curves are the **field lines of** ``\mathbf{D}``. There is no free charge, so these lines pass through the surface of the sphere without starting or ending there. Both inside and outside, ``\mathbf{E}`` points in the same direction as ``\mathbf{D}``.
 
-Both scalar fields are superpositions of the applied field and the field of the polarized sphere:
+Each of them is the sum of the applied field and the field of the polarized sphere (the terms with ``\alpha``):
 
 ```math
 V = \left[ \alpha f(r) - 1 \right] E_0 z,
@@ -61,13 +56,7 @@ f(r) = \begin{cases} 1 & r < R \\ R^3 / r^3 & r > R \end{cases}
 
 with ``\alpha = (\varepsilon_r - 1) / (\varepsilon_r + 2)`` the polarizability of the sphere in units of ``4\pi\varepsilon_0 R^3``.
 
-The surface is colored by the **bound charge** ``\sigma_b = \mathbf{P} \cdot \hat{\mathbf{r}}``, red for positive and blue for negative. For ``\varepsilon_r \to \infty``, the sphere behaves like a conductor. Without the applied field, what remains is the field of a uniformly polarized sphere.
-"""
-
-# ╔═╡ 31a4d05b-5867-4ed6-a532-5aa033b066dd
-md"""
-dielectric constant ``\varepsilon_r`` $(@bind εr Slider([1:0.5:5; 6:10; 20; 50; 100; 1000], default=4.0, show_value=true)) \
-applied field $(@bind applied CheckBox(default=true))
+The color of the surface shows the **bound charge** ``\sigma_b = \mathbf{P} \cdot \hat{\mathbf{r}}``, red for positive and blue for negative. This charge weakens the field inside the sphere. For ``\varepsilon_r \to \infty``, the field inside vanishes, as in a conductor. If you switch off the applied field, you only see the field of the bound charge, which is the field of a uniformly polarized sphere.
 """
 
 # ╔═╡ ff0fb333-6248-4e0d-829d-c022a50f2f65
@@ -79,6 +68,72 @@ potential(x, z, α, E0) = (α * f(hypot(x, z)) - E0) * z;
 # ╔═╡ 47f2c677-5351-4160-9758-03876314021c
 stream(x, z, α, E0) = (α * f(hypot(x, z)) + E0 / 2) * x^2;
 
+# ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
+begin
+    # Slider through a list of values, with the value next to it.
+    struct Slider
+        values
+        default
+    end
+    Bonds.initial_value(s::Slider) = s.default
+    Bonds.transform_value(s::Slider, k) = s.values[k]
+    Base.show(io::IO, ::MIME{Symbol("text/html")}, s::Slider) = print(io, """
+    <span>
+    <input type="range" min="1" max="$(length(s.values))" value="$(findfirst(==(s.default), s.values))">
+    <output></output>
+    <script>
+    const span = currentScript.parentElement, [input, output] = span.children
+    const values = $(string.(s.values)), show = () => output.value = values[input.value - 1]
+    Object.defineProperty(span, "value", {get: () => input.valueAsNumber, set: k => { input.value = k; show() }})
+    input.oninput = show
+    show()
+    </script>
+    </span>""")
+
+    struct CheckBox
+        default
+    end
+    Bonds.initial_value(c::CheckBox) = c.default
+    Base.show(io::IO, ::MIME{Symbol("text/html")}, c::CheckBox) =
+        print(io, "<input type=\"checkbox\"", c.default ? " checked>" : ">")
+
+    # Picture of a plot, in a form that reaches the browser quickly.
+    struct Picture
+        data
+    end
+    Base.show(io::IO, ::MIME{Symbol("image/svg+xml")}, p::Picture) = write(io, p.data)
+
+    function picture(plot)
+        file = touch(tempname() * ".svg")
+        Plots.prepare_output(plot)
+        Plots.GR.emergencyclosegks()
+        withenv("GKSwstype" => "svg", "GKS_FILEPATH" => file, "GKS_ENCODING" => "utf8") do
+            Plots.gr_display(plot, 1)
+        end
+        Plots.GR.emergencyclosegks()
+        data = read(file)
+        rm(file)
+        Picture(data)
+    end
+
+    # Formula in the labels of a plot.
+    tex(formula) = "\$" * formula * "\$"
+
+    md"""
+    **Slider and picture.** `Slider` lets you choose a value, and `picture` shows a plot quickly enough to follow it. $(HTML("<style>
+    pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+    bond input { vertical-align: middle }
+    bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
+    </style>"))
+    """
+end
+
+# ╔═╡ 31a4d05b-5867-4ed6-a532-5aa033b066dd
+md"""
+dielectric constant ``\varepsilon_r`` $(@bind εr Slider([1:0.5:5; 6:10; 20; 50; 100; 1000], 4.0)) \
+applied field $(@bind applied CheckBox(true))
+"""
+
 # ╔═╡ 6d516cfd-a8fb-41ab-b474-96bbce7bb8aa
 let
     xs = zs = range(-2.5, 2.5, length=150)
@@ -86,30 +141,30 @@ let
     V = [potential(x, z, α, applied) for x in xs, z in zs]
     ψ = [stream(x, z, α, applied) for x in xs, z in zs]
     θ = range(0, 2π, length=181)
+    z, x = cos.(θ), sin.(θ)
     E = round(applied - α, digits=2)
 
-    plot(cos.(θ), sin.(θ); seriestype=:shape, c=:gray92, lw=0, clims=(-3.2, 3.2),
-         size=(560, 600), aspect_ratio=:equal,
-         xlims=(-2.5, 2.5), ylims=(-2.5, 2.5), xlabel=L"z/R", ylabel=L"x/R",
-         title=L"E_z = {%$E} \, E_0 \;\mathrm{inside}", titlefontsize=14)
+    plot(z, x; seriestype=:shape, c=:gray92, lw=0, clims=(-3.2, 3.2),
+         size=(560, 600), aspect_ratio=:equal, xlims=(-2.5, 2.5), ylims=(-2.5, 2.5),
+         xlabel=tex("z/R"), ylabel=tex("x/R"), legend=:outertop, legend_columns=2,
+         title=tex("E_z = {$E}\\, E_0\\;\\mathrm{inside}"), titlefontsize=14)
     contour!(zs, xs, V; levels=-3:0.2:3, c=blue)
     contour!(zs, xs, ψ; levels=[(0.2k - 0.1)^2 / 2 for k in 1:13], c=red)
-    plot!(cos.(θ), sin.(θ); line_z=3.2α * cos.(θ), c=:coolwarm, lw=7)
-    plot!([NaN], [NaN]; c=blue, label=L"\;V(x,z)\qquad")
-    plot!([NaN], [NaN]; c=red, label=L"\;\psi(x,z)")
+    plot!(z, x; line_z=3.2α * z, c=:coolwarm, lw=7)
+    plot!([NaN], [NaN]; c=blue, label=tex("\\;V(x,z)\\qquad"))
+    plot!([NaN], [NaN]; c=red, label=tex("\\;ψ(x,z)"))
+    picture(current())
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
-LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
+AbstractPlutoDingetjes = "6e696c72-6542-2067-7265-42206c756150"
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
-PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 
 [compat]
-LaTeXStrings = "~1.4.1"
+AbstractPlutoDingetjes = "~1.4.1"
 Plots = "~1.41.11"
-PlutoUI = "~0.7.84"
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000002
@@ -118,7 +173,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "2c52673802d781d2f8d8f3cace0e981bfb6cb9e8"
+project_hash = "4559c0889c1626846be57acdaf5e6db249663f3e"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
@@ -284,11 +339,15 @@ uuid = "7b1f6079-737a-58dc-b8bc-7a2ca5c1b5ee"
 version = "1.11.0"
 
 [[deps.FixedPointNumbers]]
-deps = ["Random", "Statistics"]
-git-tree-sha1 = "59af96b98217c6ef4ae0dfe065ac7c20831d1a84"
+deps = ["Random"]
+git-tree-sha1 = "f17c93b5811e7f861842a2c15efbf67b631d3b4b"
 registries = "General"
 uuid = "53c48c17-4a7d-5ca2-90c5-79b7896eea93"
-version = "0.8.6"
+version = "0.9.4"
+weakdeps = ["Statistics"]
+
+    [deps.FixedPointNumbers.extensions]
+    FixedPointNumbersStatisticsExt = "Statistics"
 
 [[deps.Fontconfig_jll]]
 deps = ["Artifacts", "Bzip2_jll", "Expat_jll", "FreeType2_jll", "JLLWrappers", "Libdl", "Libuuid_jll", "Zlib_jll"]
@@ -378,27 +437,6 @@ git-tree-sha1 = "3373195b17beba7ccc1c82f00db9859e82f74c6b"
 registries = "General"
 uuid = "2e76f6c2-a576-52d4-95c1-20adfe4de566"
 version = "100.15002.0+0"
-
-[[deps.Hyperscript]]
-deps = ["Test"]
-git-tree-sha1 = "179267cfa5e712760cd43dcae385d7ea90cc25a4"
-registries = "General"
-uuid = "47d2ed2b-36de-50cf-bf87-49c2cf4b8b91"
-version = "0.0.5"
-
-[[deps.HypertextLiteral]]
-deps = ["Tricks"]
-git-tree-sha1 = "d1a86724f81bcd184a38fd284ce183ec067d71a0"
-registries = "General"
-uuid = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
-version = "1.0.0"
-
-[[deps.IOCapture]]
-deps = ["Logging", "Random"]
-git-tree-sha1 = "0ee181ec08df7d7c911901ea38baf16f755114dc"
-registries = "General"
-uuid = "b5f81e59-6552-4d32-b1f0-c071b021bf89"
-version = "1.0.0"
 
 [[deps.InteractiveUtils]]
 deps = ["Markdown"]
@@ -602,12 +640,6 @@ version = "1.0.6"
 uuid = "56ddb016-857b-54e1-b83d-db4d58db5568"
 version = "1.11.0"
 
-[[deps.MIMEs]]
-git-tree-sha1 = "c64d943587f7187e751162b3b84445bbbd79f691"
-registries = "General"
-uuid = "6c6e2e6c-3030-632d-7369-2d6c69616d65"
-version = "1.1.0"
-
 [[deps.MacroTools]]
 git-tree-sha1 = "8411b920f59d8c0e5bab56748e0619275dc13bbb"
 registries = "General"
@@ -761,13 +793,6 @@ version = "1.41.11"
     IJulia = "7073ff75-c697-5162-941a-fcdaad2a7d2a"
     ImageInTerminal = "d8c32880-2388-543b-8c61-d9f865259254"
     Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
-
-[[deps.PlutoUI]]
-deps = ["AbstractPlutoDingetjes", "Base64", "ColorTypes", "Dates", "Downloads", "FixedPointNumbers", "Hyperscript", "HypertextLiteral", "IOCapture", "InteractiveUtils", "Logging", "MIMEs", "Markdown", "Random", "Reexport", "URIs", "UUIDs"]
-git-tree-sha1 = "9869376035f47756b8b8e711fd0d06a06d51da6f"
-registries = "General"
-uuid = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
-version = "0.7.84"
 
 [[deps.PrecompileTools]]
 deps = ["Preferences"]
@@ -989,19 +1014,6 @@ version = "0.1.1"
 deps = ["InteractiveUtils", "Logging", "Random", "Serialization"]
 uuid = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 version = "1.11.0"
-
-[[deps.Tricks]]
-git-tree-sha1 = "311349fd1c93a31f783f977a71e8b062a57d4101"
-registries = "General"
-uuid = "410a4b4d-49e4-4fbc-ab6d-cb71b17b3775"
-version = "0.1.13"
-
-[[deps.URIs]]
-deps = ["Serialization"]
-git-tree-sha1 = "ee4b889033ad0f46b3f32b0f43dd3609494beaed"
-registries = "General"
-uuid = "5c2747f8-b7ea-4ff2-ba2e-563bfd36b1d4"
-version = "1.8.0"
 
 [[deps.UUIDs]]
 deps = ["Random", "SHA"]
@@ -1370,6 +1382,7 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═ff0fb333-6248-4e0d-829d-c022a50f2f65
 # ╠═c8604476-2c82-4e67-a8eb-4e925ace3714
 # ╠═47f2c677-5351-4160-9758-03876314021c
+# ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═aa757522-1cc2-4ac7-bda7-e8e00cd11312
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

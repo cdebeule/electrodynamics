@@ -23,18 +23,14 @@ end
 
 # ╔═╡ 794d12db-130c-4893-9774-ec0252995760
 begin
-    using Plots, LaTeXStrings
-    using PlutoUI: Slider
+    using Plots
+    using AbstractPlutoDingetjes: Bonds
 
+    coolwarm = cgrad(:coolwarm)[range(0, 1, length=256)]
     default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
-            tickfontsize=10, guidefontsize=14, overwrite_figure=false,
-            fmt=:png, dpi=150)
-    html"""<style>
-    bond input { vertical-align: middle }
-    bond output { min-width: 2.2em; transform: none !important }
-    pluto-output img { max-width: 480px }
-    </style>"""
-end
+            tickfontsize=10, guidefontsize=14, overwrite_figure=false)
+    no_ticks = (Float64[], String[])        # `false` takes a second to compile
+end;
 
 # ╔═╡ 1284cc4f-851f-41dc-b225-22e578a19e56
 md"""
@@ -42,133 +38,205 @@ md"""
 
 This notebook visualizes the electric field of a **point charge** that oscillates along the ``z`` axis, with position ``w(t) = (v_0/\omega) \sin(\omega t)`` and largest speed ``v_0 < c``.
 
-Because changes in the field propagate at the speed of light, the field at ``\mathbf{r}`` depends on the motion of the charge at the earlier, **retarded time** ``t_r``:
+Changes in the field travel at the speed of light. The field at ``\mathbf{r}`` therefore depends on the motion of the charge at an earlier time, the **retarded time** ``t_r``:
 
 ```math
 t_r = t - \frac{|\mathbf{r} - w(t_r) \hat{\mathbf{z}}|}{c}
 ```
 
-- The **electric field lines** are shown in black. The part of a line that left the charge at time ``t_r`` travels away from ``w(t_r)`` at the speed of light, in a direction that is always the same in the rest frame of the charge at that time.
+- The **electric field lines** are shown in black. When the charge moves back and forth, it bends the field lines, and these bends travel outward at the speed of light.
 
-- The **radiation field** ``E_\theta`` is shown in color, times the distance ``r`` so that it does not fade: red along ``-\hat{\boldsymbol{\theta}}`` and blue along ``+\hat{\boldsymbol{\theta}}``.
+- The **radiation field** ``E_\theta`` is shown in color, red where it points up and blue where it points down. It falls off as ``1/r``, so we multiply it by ``r`` to see the wave equally well at any distance.
 
-The lower plot shows the radiation field on the ``x`` axis. It falls off as ``1/r`` (dashed), while the Coulomb field falls off as ``1/r^2``, so far from the charge, only the radiation is left. A charge does not radiate along the direction of its acceleration. As ``v_0`` approaches ``c``, the charge radiates in short pulses, close to its direction of motion.
+The lower plot shows the radiation field on the ``x`` axis. Its amplitude falls off as ``1/r`` (dashed), while the Coulomb field of the charge falls off as ``1/r^2``. Far from the charge, only the radiation is left.
+
+A charge does not radiate along the direction of its acceleration, here the ``z`` axis. When ``v_0`` approaches ``c``, the charge radiates in short pulses, mostly at small angles to the direction in which it moves.
 """
 
 # ╔═╡ aa74f064-b14a-4c25-b810-51496f526b17
 md"""
 The functions below use units where the wavelength and the period of the oscillation are 1, so that ``c = 1`` and ``\omega = 2\pi``.
+
+A field line does not need the retarded time. The point of a line that left the charge at time ``t_r`` has since moved away from ``w(t_r)`` at the speed of light, in a straight line. In the rest frame of the charge at time ``t_r``, this straight line has the same direction for every point of the field line.
 """
 
 # ╔═╡ 233e8e46-d142-4f05-aee2-cd61052775e3
-"Position, velocity, and acceleration of the charge along `z`."
+# Position, velocity, and acceleration of the charge along z.
 function charge(t, v0)
     s, c = sincospi(2t)
     (w = v0 * s / 2π, v = v0 * c, a = -2π * v0 * s)
 end;
 
 # ╔═╡ c885557e-302d-4811-926a-851dfa6c4a05
-"Solve for the retarded time with Newton's method."
+# Solve for the retarded time with Newton's method.
 function retarded_time(x, z, t, v0)
-    tr = t - hypot(x, z)
-    for _ in 1:50
+    r = sqrt(x^2 + z^2)
+    tr = t - r + z / r * charge(t - r, v0).w        # good first guess
+    for _ in 1:20
         (; w, v) = charge(tr, v0)
-        R = hypot(x, z - w)
+        R = sqrt(x^2 + (z - w)^2)
         step = (tr - t + R) / (1 - v * (z - w) / R)
         tr -= step
-        abs(step) < 1e-8 && break
+        abs(step) < 1e-4 && break
     end
     tr
 end;
 
 # ╔═╡ 76c2bc5b-d0a0-4625-bf9e-5e71360d1e25
-"Radiation field `-r Eθ`, relative to its amplitude for small `v0`."
+# Radiation field -r Eθ, in units of its largest value for small v0.
 function radiation(x, z, t, v0)
     (; w, v, a) = charge(retarded_time(x, z, t, v0), v0)
-    R = hypot(x, z - w)
-    nx, nz = x / R, (z - w) / R
-    Ex, Ez = a / ((1 - v*nz)^3 * R) .* (nx * nz, nz^2 - 1)
-    (Ez * x - Ex * z) / (2π * v0)
+    R = sqrt(x^2 + (z - w)^2)
+    -a * x * (x^2 + z * (z - w)) / (R - v * (z - w))^3 / (2π * v0)
 end;
 
 # ╔═╡ 1cee17a6-0364-46e3-b832-a1c245a2a928
-"Field line that leaves the charge at an angle `α` (degrees) in its rest frame."
+# Field line that leaves the charge at an angle α (degrees) in its rest frame.
 function field_line(α, t, v0, L)
-    line = map(range(0, L, length=400)) do R    # R = c (t - tr)
+    line = [(NaN, NaN)]                             # NaN separates the lines
+    for R in range(0, L, length=300)                # R = c (t - tr)
         (; w, v) = charge(t - R, v0)
-        γinv, D = sqrt(1 - v^2), 1 + v * cosd(α)
-        (R * γinv * sind(α) / D, w + R * (cosd(α) + v) / D)
+        n = (sqrt(1 - v^2) * sind(α), cosd(α) + v) ./ (1 + v * cosd(α)) # direction
+        push!(line, (R * n[1], w + R * n[2]))
     end
-    [line; (NaN, NaN)]                          # NaN separates the lines
+    line
 end;
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
 begin
-    "Button that moves the slider of a variable through its values in `seconds`, in a loop."
-    play_button(variable; seconds=4) = HTML("""
-    <button style="width: 4em">play</button>
+    # Slider through a list of values, with the value next to it.
+    # With `play`, a button runs through them in that many seconds.
+    struct Slider
+        values
+        default
+        play
+    end
+    Slider(values, default; play=0) = Slider(values, default, play)
+    Bonds.initial_value(s::Slider) = s.default
+    Bonds.transform_value(s::Slider, k) = s.values[k]
+    Base.show(io::IO, ::MIME{Symbol("text/html")}, s::Slider) = print(io, """
+    <span>
+    <input type="range" min="1" max="$(length(s.values))" value="$(findfirst(==(s.default), s.values))">
+    <output></output>
+    $(s.play > 0 ? "<button>play</button>" : "")
     <script>
-    const button = currentScript.previousElementSibling, time = $(1000seconds)
-    const slider = document.querySelector("bond[def=$variable] input")
+    const span = currentScript.parentElement, [input, output, button] = span.children
+    const values = $(string.(s.values)), show = () => output.value = values[input.value - 1]
+    Object.defineProperty(span, "value", {get: () => input.valueAsNumber, set: k => { input.value = k; show() }})
+    input.oninput = show
+    show()
+
     let start = null                // when the loop started, or null when paused
-    const play = now => {
+    const loop = now => {
         if (start === null) return
-        slider.value = 1 + (now - start) / time % 1 * (slider.max - 1)
-        slider.dispatchEvent(new Event("input", {bubbles: true}))
-        requestAnimationFrame(play)
+        const k = Math.round(1 + (now - start) / $(1000s.play) % 1 * (input.max - 1))
+        if (k != input.value) { input.value = k; input.dispatchEvent(new Event("input", {bubbles: true})) }
+        requestAnimationFrame(loop)
     }
-    button.onclick = () => {
-        start = start === null ? performance.now() - (slider.value - 1) / (slider.max - 1) * time : null
+    const toggle = () => {
+        start = start === null ? performance.now() - (input.value - 1) / (input.max - 1) * $(1000s.play) : null
         button.textContent = start === null ? "play" : "pause"
-        requestAnimationFrame(play)
+        requestAnimationFrame(loop)
     }
-    slider.addEventListener("pointerdown", () => { if (start !== null) button.click() })
+    if (button.matches("button")) button.onclick = toggle
+    input.onpointerdown = () => { if (start !== null) toggle() }
     invalidation.then(() => start = null)
     </script>
-    """)
+    </span>""")
+
+    # Picture of a plot, in a form that reaches the browser quickly.
+    struct Picture
+        data
+    end
+    Base.show(io::IO, ::MIME{Symbol("image/jpeg")}, p::Picture) = write(io, p.data)
+
+    function picture(plot)
+        file = touch(tempname() * ".jpg")
+        Plots.prepare_output(plot)
+        Plots.GR.emergencyclosegks()
+        withenv("GKSwstype" => "jpg", "GKS_FILEPATH" => file, "GKS_ENCODING" => "utf8") do
+            Plots.gr_display(plot, 1.5)
+        end
+        Plots.GR.emergencyclosegks()
+        data = read(file)
+        rm(file)
+        Picture(data)
+    end
+
+    # Formula in the labels of a plot.
+    tex(formula) = "\$" * formula * "\$"
+
+    # Color map of `F`: the colors from `low` to `high` for the values at the corners of the
+    # pixels. A pixel gets the average color of its corners, which makes sharp fronts smooth.
+    function paint(F, low, high, colors)
+        C = [colors[round(Int, clamp(1 + 255 * (f - low) / (high - low), 1, 256))] for f in F]
+        m, n = size(F) .- 1
+        [(C[i, j] + C[i+1, j] + C[i, j+1] + C[i+1, j+1]) / 4 for i in 1:m, j in 1:n]
+    end
+
+    # Color scale between two numbers, to use in a text.
+    function color_scale(low, high, colors)
+        steps = join(["rgb($(255c.r), $(255c.g), $(255c.b))" for c in colors[1:15:256]], ", ")
+        HTML("""<span style="font: 15px system-ui">$low <span style="display: inline-block; width: 8em;
+             height: 0.8em; border: 1px solid; background: linear-gradient(to right, $steps)"></span> $high</span>""")
+    end
+
+    # Entry at height `y` in the legend of a plot, with a line from `x1` to `x2`.
+    legend_entry!(x1, x2, y, label; size=12, style...) = plot!([x1, x2], [y, y];
+        series_annotations=[text(""), text(" " * label, size, :left)], style...)
 
     md"""
-    **Play button.** `play_button` moves the slider of a variable through its values, in a loop.
+    **Slider and picture.** `Slider` lets you choose a value, and `picture` shows a plot quickly enough to follow it. `paint` makes the color map. $(HTML("<style>
+    pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+    bond input { vertical-align: middle }
+    bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
+    pluto-output img { width: 470px }
+    </style>"))
     """
 end
 
 # ╔═╡ 15f416c3-3c1f-4e6f-9785-9338145e7acb
 md"""
-largest speed ``v_0/c`` $(@bind v0 Slider(0.05:0.05:0.9, default=0.2, show_value=true)) \
-time ``\omega t / 2\pi`` $(@bind t Slider(0:0.02:1, default=0.1, show_value=true)) $(play_button(:t))
+largest speed ``v_0/c`` $(@bind v0 Slider(0.05:0.05:0.9, 0.2)) \
+time ``\omega t / 2\pi`` $(@bind t Slider(0:0.01:1, 0.1; play=4))
+
+``-r E_\theta``: $(color_scale(-1.5, 1.5, coolwarm)) ``\quad`` lines: electric field lines
 """
 
 # ╔═╡ f3b427db-ff32-45a3-8054-7c946116efd9
 let
-    L = 2.5                                     # in units of the wavelength
-    xs, zs = range(0.01, L, length=100), range(-L, L, length=200)
-    Er = [radiation(x, z, t, v0) for z in zs, x in xs]
+    L = 2.5                                 # in units of the wavelength
+    zs, xs = range(-L, L, length=301), range(1e-6, L, length=151)
+    E = [radiation(x, z, t, v0) for z in zs, x in xs]
+    E = [E[:, end:-1:2] E]                  # the field is the same at -x
 
-    picture = heatmap([-reverse(xs); xs], zs, [reverse(Er, dims=2) Er]; c=:coolwarm,
-                      clims=(-1.5, 1.5), xlims=(-L, L), ylims=(-L, L),
-                      ylabel=L"z/\lambda", bottom_margin=-5Plots.mm)
-    plot!(reduce(vcat, field_line.(11.25:22.5:360, t, v0, 1.6L)); c=:black, lw=1)
-    scatter!([0], [charge(t, v0).w]; c=:black, markersize=6)
+    waves = heatmap(zs, zs, paint(E, -1.5, 1.5, coolwarm); yflip=false,
+                    xlims=(-L, L), ylims=(-L, L), xticks=no_ticks,
+                    ylabel=tex("z/λ"))
+    lines = [field_line(α, t, v0, 1.6L) for α in 11.25:22.5:360]
+    plot!(reduce(vcat, lines); c=:black, lw=1)
+    scatter!([0.0], [charge(t, v0).w]; c=:black, markersize=6)
 
     x = [range(-L, -0.2, length=300); NaN; range(0.2, L, length=300)]
-    profile = plot(x, [-1 ./ abs.(x) 1 ./ abs.(x)]; c=:gray, ls=:dash,
-                   xlims=(-L, L), ylims=(-3, 3), xlabel=L"x/\lambda",
-                   ylabel=L"-E_\theta")
-    plot!(x, [radiation(abs(x), 0, t, v0) / abs(x) for x in x]; c=:black, lw=2)
-    plot(picture, profile; layout=grid(2, 1, heights=[0.73, 0.27]), size=(480, 655))
+    profile = plot(x, [radiation(abs(x), 0, t, v0) / abs(x) for x in x]; c=:black,
+                   lw=2, xlims=(-L, L), ylims=(-3.0, 3.0), xlabel=tex("x/λ"))
+    plot!(x, [1 / abs(x) for x in x]; c=:gray, ls=:dash)
+    plot!(x, [-1 / abs(x) for x in x]; c=:gray, ls=:dash)
+    legend_entry!(-2.42, -1.97, 2.4, tex("-E_θ"); c=:black, lw=2)
+    legend_entry!(-2.42, -1.97, -2.4, tex("∝\\,1/r"); c=:gray, ls=:dash)
+    picture(plot(waves, profile; size=(470, 680),
+                 layout=grid(2, 1, heights=[0.67, 0.33])))
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
-LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
+AbstractPlutoDingetjes = "6e696c72-6542-2067-7265-42206c756150"
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
-PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 
 [compat]
-LaTeXStrings = "~1.4.1"
+AbstractPlutoDingetjes = "~1.4.1"
 Plots = "~1.41.11"
-PlutoUI = "~0.7.84"
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000002
@@ -177,7 +245,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "2c52673802d781d2f8d8f3cace0e981bfb6cb9e8"
+project_hash = "4559c0889c1626846be57acdaf5e6db249663f3e"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
@@ -343,11 +411,15 @@ uuid = "7b1f6079-737a-58dc-b8bc-7a2ca5c1b5ee"
 version = "1.11.0"
 
 [[deps.FixedPointNumbers]]
-deps = ["Random", "Statistics"]
-git-tree-sha1 = "59af96b98217c6ef4ae0dfe065ac7c20831d1a84"
+deps = ["Random"]
+git-tree-sha1 = "f17c93b5811e7f861842a2c15efbf67b631d3b4b"
 registries = "General"
 uuid = "53c48c17-4a7d-5ca2-90c5-79b7896eea93"
-version = "0.8.6"
+version = "0.9.4"
+weakdeps = ["Statistics"]
+
+    [deps.FixedPointNumbers.extensions]
+    FixedPointNumbersStatisticsExt = "Statistics"
 
 [[deps.Fontconfig_jll]]
 deps = ["Artifacts", "Bzip2_jll", "Expat_jll", "FreeType2_jll", "JLLWrappers", "Libdl", "Libuuid_jll", "Zlib_jll"]
@@ -437,27 +509,6 @@ git-tree-sha1 = "3373195b17beba7ccc1c82f00db9859e82f74c6b"
 registries = "General"
 uuid = "2e76f6c2-a576-52d4-95c1-20adfe4de566"
 version = "100.15002.0+0"
-
-[[deps.Hyperscript]]
-deps = ["Test"]
-git-tree-sha1 = "179267cfa5e712760cd43dcae385d7ea90cc25a4"
-registries = "General"
-uuid = "47d2ed2b-36de-50cf-bf87-49c2cf4b8b91"
-version = "0.0.5"
-
-[[deps.HypertextLiteral]]
-deps = ["Tricks"]
-git-tree-sha1 = "d1a86724f81bcd184a38fd284ce183ec067d71a0"
-registries = "General"
-uuid = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
-version = "1.0.0"
-
-[[deps.IOCapture]]
-deps = ["Logging", "Random"]
-git-tree-sha1 = "0ee181ec08df7d7c911901ea38baf16f755114dc"
-registries = "General"
-uuid = "b5f81e59-6552-4d32-b1f0-c071b021bf89"
-version = "1.0.0"
 
 [[deps.InteractiveUtils]]
 deps = ["Markdown"]
@@ -661,12 +712,6 @@ version = "1.0.6"
 uuid = "56ddb016-857b-54e1-b83d-db4d58db5568"
 version = "1.11.0"
 
-[[deps.MIMEs]]
-git-tree-sha1 = "c64d943587f7187e751162b3b84445bbbd79f691"
-registries = "General"
-uuid = "6c6e2e6c-3030-632d-7369-2d6c69616d65"
-version = "1.1.0"
-
 [[deps.MacroTools]]
 git-tree-sha1 = "8411b920f59d8c0e5bab56748e0619275dc13bbb"
 registries = "General"
@@ -820,13 +865,6 @@ version = "1.41.11"
     IJulia = "7073ff75-c697-5162-941a-fcdaad2a7d2a"
     ImageInTerminal = "d8c32880-2388-543b-8c61-d9f865259254"
     Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
-
-[[deps.PlutoUI]]
-deps = ["AbstractPlutoDingetjes", "Base64", "ColorTypes", "Dates", "Downloads", "FixedPointNumbers", "Hyperscript", "HypertextLiteral", "IOCapture", "InteractiveUtils", "Logging", "MIMEs", "Markdown", "Random", "Reexport", "URIs", "UUIDs"]
-git-tree-sha1 = "9869376035f47756b8b8e711fd0d06a06d51da6f"
-registries = "General"
-uuid = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
-version = "0.7.84"
 
 [[deps.PrecompileTools]]
 deps = ["Preferences"]
@@ -1048,19 +1086,6 @@ version = "0.1.1"
 deps = ["InteractiveUtils", "Logging", "Random", "Serialization"]
 uuid = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 version = "1.11.0"
-
-[[deps.Tricks]]
-git-tree-sha1 = "311349fd1c93a31f783f977a71e8b062a57d4101"
-registries = "General"
-uuid = "410a4b4d-49e4-4fbc-ab6d-cb71b17b3775"
-version = "0.1.13"
-
-[[deps.URIs]]
-deps = ["Serialization"]
-git-tree-sha1 = "ee4b889033ad0f46b3f32b0f43dd3609494beaed"
-registries = "General"
-uuid = "5c2747f8-b7ea-4ff2-ba2e-563bfd36b1d4"
-version = "1.8.0"
 
 [[deps.UUIDs]]
 deps = ["Random", "SHA"]

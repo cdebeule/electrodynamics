@@ -3,7 +3,7 @@
 
 #> [frontmatter]
 #> title = "Maxwell Stress Tensor of Two Point Charges"
-#> description = "Put a surface around a charge and read off the force from the field at the surface."
+#> description = "Put a plane between two charges and read off the force between them from the field on the plane."
 #> chapter = "8. Conservation Laws"
 
 using Markdown
@@ -23,25 +23,23 @@ end
 
 # ╔═╡ 5447648b-1bc8-42af-8774-36b8a41d7386
 begin
-    using Plots, LaTeXStrings
-    using PlutoUI: Slider
+    using Plots
+    using AbstractPlutoDingetjes: Bonds
 
     blue, red = RGB(0.23, 0.30, 0.75), RGB(0.71, 0.02, 0.15)
     default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
-            tickfontsize=10, guidefontsize=14, overwrite_figure=false)
-    html"""<style>
-    bond input { vertical-align: middle }
-    bond output { min-width: 2.2em; transform: none !important }
-    </style>"""
-end
+            legendfontsize=12, fg_legend=:transparent, tickfontsize=10,
+            guidefontsize=14, overwrite_figure=false)
+    no_ticks = (Float64[], String[])        # `false` takes a second to compile
+end;
 
 # ╔═╡ 498755b6-dcc1-4983-b06e-93ef5abb8228
 md"""
 ### Maxwell Stress Tensor of Two Point Charges
 
-This notebook visualizes how the force on a point charge follows from the **Maxwell stress tensor** on a surface around it. The surface is a sphere with radius ``\rho`` centered on ``q_2``.
+This notebook visualizes how the force between **two point charges** follows from the **Maxwell stress tensor** on a plane between them.
 
-For static fields, the force on the charges inside a closed surface only depends on the fields at the surface:
+For static fields, the force on all charges in a volume ``V`` only depends on the field at its surface:
 
 ```math
 F_i = \oint T_{ij} \, da_j,
@@ -49,24 +47,20 @@ F_i = \oint T_{ij} \, da_j,
 T_{ij} = \varepsilon_0 \left( E_i E_j - \frac{1}{2} \delta_{ij} E^2 \right)
 ```
 
-- Where the field is **perpendicular** to the surface, it pulls outward, like a stretched rope.
+Here, ``V`` is everything to the right of the plane (shaded). Only the plane contributes to the integral, because the field vanishes fast enough at infinity. The arrows show the force on ``V`` per unit area of the plane:
 
-- Where the field is **parallel** to the surface, it pushes inward, like a compressed gas.
+- Where the field is **perpendicular** to the plane, it pulls on ``V``, like a stretched rope (red).
 
-The arrows show the force per unit area ``T_{ij} n_j``, red if it points outward and blue if it points inward. Its magnitude is ``\varepsilon_0 E^2 / 2`` for any angle between the field and the surface, and the length of an arrow is proportional to ``E``.
+- Where the field is **parallel** to the plane, it pushes on ``V``, like a compressed gas (blue).
 
-While the arrows depend on the surface, the total force does not, until the surface also encloses ``q_1``. The total force on both charges is zero, in accordance with Newton's third law.
-"""
+For opposite charges, the field lines go through the plane, and the charges are pulled together. For equal charges, the field lines run along the plane, and the charges are pushed apart.
 
-# ╔═╡ 2c0077c9-1fe1-47d4-9302-427f4d1101d4
-md"""
-``q_1`` $(@bind q1 Slider(-1:0.1:1, default=1.0, show_value=true)) ``\quad q_2`` $(@bind q2 Slider(-1:0.1:1, default=1.0, show_value=true)) \
-radius ``\rho`` $(@bind ρ Slider([0.3:0.1:1.9; 2.1:0.1:2.8], default=1.0, show_value=true))
+The lower plot shows the total force on ``V`` for each position of the plane. The arrows change when you move the plane, but as long as it is between the charges, the total force is always the force on ``q_2`` from Coulomb's law. If ``V`` contains both charges or none, the total force is zero.
 """
 
 # ╔═╡ da1c992a-d27c-4bd5-b480-12434dcdb4d1
 md"""
-The functions below use units where ``4\pi\varepsilon_0 = 1``. The **stream function** gives the field lines, as in the notebook on two point charges.
+The functions below use the distance ``d`` between the charges as the unit of length, and units where ``4\pi\varepsilon_0 = 1``. The **stream function** gives the field lines, as in the notebook on two point charges.
 """
 
 # ╔═╡ 09fd73ea-62a6-428c-962e-1d377736d252
@@ -80,37 +74,39 @@ function field(x, y, charges)
 end;
 
 # ╔═╡ da7d5837-3032-4e44-a419-18ba29cb64af
-"Force per unit area on a surface with unit normal `n`."
+# Force per unit area on a surface with unit normal n: the sum of T_ij n_j over j.
 function traction(E, n)
     En, E2 = E[1]*n[1] + E[2]*n[2], E[1]^2 + E[2]^2
-    @. (En * E - E2 * n / 2) / 4π
+    (En .* E .- E2 .* n ./ 2) ./ 4π
 end;
 
 # ╔═╡ 044452f9-38ab-4434-bff9-6ba2a02320d8
-"Force along `x` on the charges in a sphere around `x0`, summed over thin rings."
-function force(charges, x0, ρ; N=20_000)
-    sum(1:N) do k
-        θ = π * (k - 0.5) / N
-        n = (cos(θ), sin(θ))
-        E = field(x0 + ρ*n[1], ρ*n[2], charges)
-        traction(E, n)[1] * 2π * ρ^2 * sin(θ) * π / N
+# Total force along x on everything to the right of the plane, as a sum over
+# thin rings.
+function force(charges, x0; N=1000)
+    F = 0.0
+    for k in 1:N
+        u = (k - 0.5) / N
+        y, dy = u / (1 - u), 1 / (1 - u)^2 / N      # radius and width of the ring
+        F += traction(field(x0, y, charges), (-1, 0))[1] * 2π * y * dy
     end
+    F
 end;
 
 # ╔═╡ 4b81c85b-39e9-40e8-8a1f-5c2d639a8022
-"Outline of an arrow from `a` to `b`. A short arrow is also thinner."
+# Outline of an arrow from a to b. A short arrow is also thinner.
 function arrow(a, b, width)
     len = hypot((b .- a)...) + eps()
     along = (b .- a) ./ len
     across = (-along[2], along[1])
-    w, head = min(width, len / 4) / 2, min(0.1 + 3width, 0.6len)
+    w, head = min(width, len / 4) / 2, min(4.5width, 0.6len)
     base = b .- head .* along                       # where the head starts
     [a .- w .* across, base .- w .* across, base .- 0.4head .* across, b,
      base .+ 0.4head .* across, base .+ w .* across, a .+ w .* across, (NaN, NaN)]
 end;
 
 # ╔═╡ 4f6d58fd-09b8-47dc-8a00-80051f6781ed
-"Mark each charge `(q, x)` on the `x` axis with its sign."
+# Mark each charge (q, x) on the x axis with its sign.
 function draw_charges!(charges)
     for (q, x) in charges
         iszero(q) && continue
@@ -118,51 +114,120 @@ function draw_charges!(charges)
         scatter!([x], [0]; c=q > 0 ? :white : :black, markerstrokewidth=2,
                  marker=(q > 0 ? :cross : :hline, 6))
     end
-    current()
 end;
+
+# ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
+begin
+    # Slider through a list of values, with the value next to it.
+    struct Slider
+        values
+        default
+    end
+    Bonds.initial_value(s::Slider) = s.default
+    Bonds.transform_value(s::Slider, k) = s.values[k]
+    Base.show(io::IO, ::MIME{Symbol("text/html")}, s::Slider) = print(io, """
+    <span>
+    <input type="range" min="1" max="$(length(s.values))" value="$(findfirst(==(s.default), s.values))">
+    <output></output>
+    <script>
+    const span = currentScript.parentElement, [input, output] = span.children
+    const values = $(string.(s.values)), show = () => output.value = values[input.value - 1]
+    Object.defineProperty(span, "value", {get: () => input.valueAsNumber, set: k => { input.value = k; show() }})
+    input.oninput = show
+    show()
+    </script>
+    </span>""")
+
+    # Picture of a plot, in a form that reaches the browser quickly.
+    struct Picture
+        data
+    end
+    Base.show(io::IO, ::MIME{Symbol("image/svg+xml")}, p::Picture) = write(io, p.data)
+
+    function picture(plot)
+        file = touch(tempname() * ".svg")
+        Plots.prepare_output(plot)
+        Plots.GR.emergencyclosegks()
+        withenv("GKSwstype" => "svg", "GKS_FILEPATH" => file, "GKS_ENCODING" => "utf8") do
+            Plots.gr_display(plot, 1)
+        end
+        Plots.GR.emergencyclosegks()
+        data = read(file)
+        rm(file)
+        Picture(data)
+    end
+
+    # Formula in the labels of a plot.
+    tex(formula) = "\$" * formula * "\$"
+
+    # Entry at height `y` in the legend of a plot, with a line from `x1` to `x2`.
+    legend_entry!(x1, x2, y, label; size=12, style...) = plot!([x1, x2], [y, y];
+        series_annotations=[text(""), text(" " * label, size, :left)], style...)
+
+    md"""
+    **Slider and picture.** `Slider` lets you choose a value, and `picture` shows a plot quickly enough to follow it. $(HTML("<style>
+    pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+    bond input { vertical-align: middle }
+    bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
+    </style>"))
+    """
+end
+
+# ╔═╡ 2c0077c9-1fe1-47d4-9302-427f4d1101d4
+md"""
+charge ``q_2 / q_1`` $(@bind q Slider(-1:0.1:1, -1.0)) \
+position of the plane ``x_0 / d`` $(@bind x0 Slider([-1:0.1:-0.6; -0.4:0.1:0.4; 0.6:0.1:1], 0.0))
+"""
 
 # ╔═╡ f29ed64d-a4f7-4c63-a7f1-f5e12b14c3fb
 let
-    charges = ((q1, -1), (q2, 1))
-    xs, ys = range(-2, 4, length=150), range(-3, 3, length=150)
+    charges = ((1.0, -0.5), (q, 0.5))
+    xs, ys = range(-1.25, 1.25, length=150), range(-1, 1, length=120)
     ψ = [stream(x, y, charges) for y in ys, x in xs]
-    F = round(force(charges, 1, ρ), digits=3) + 0.0
-    coulomb = ρ < 2 ? round(q1 * q2 / 2^2, digits=3) + 0.0 : 0.0
-    enclosed = ρ < 2 ? "the enclosed charge" : "both charges"
-    title = "force on $enclosed: $F   (Coulomb's law: $coulomb)"
 
-    contour(xs, ys, ψ; levels=-1.95:0.1:1.95, c=:gray75, lw=1, size=(560, 580),
-            aspect_ratio=:equal, xlims=(-2, 4), ylims=(-3, 3),
-            xlabel=L"x", ylabel=L"y",
-            title=replace(title, "-" => "−"), titlefontsize=10)
-    θ = range(0, 2π, length=181)
-    plot!(1 .+ ρ * cos.(θ), ρ * sin.(θ); c=:black, lw=2)
+    lines = plot([x0, 1.25, 1.25, x0], [-1.0, -1.0, 1.0, 1.0]; seriestype=:shape,
+                 c=:gray93, lw=0, xlims=(-1.25, 1.25), ylims=(-1.0, 1.0),
+                 xticks=no_ticks, ylabel=tex("y/d"), legend=:outertop,
+                 legend_columns=2)
+    contour!(xs, ys, ψ; levels=-1.95:0.1:1.95, c=:gray65, lw=1)
+    plot!([x0, x0], [-1.0, 1.0]; c=:black, lw=2)
+    legend_entry!(1.05, 1.05, 0.86, tex("V"); size=14, lw=0)
 
-    normals = [(cospi(k / 18), sinpi(k / 18)) for k in 0:35]
-    starts = [(1, 0) .+ ρ .* n for n in normals]
-    stress = [traction(field(p..., charges), n) for (p, n) in zip(starts, normals)]
-    vectors = [T ./ sqrt(hypot(T...) + eps()) for T in stress]  # length ∝ E
-    longest = maximum(v -> hypot(v...), vectors) + eps()
-    arrows = [arrow(p, p .+ v ./ longest, 0.025) for (p, v) in zip(starts, vectors)]
-    outward = [T[1]*n[1] + T[2]*n[2] > 0 for (T, n) in zip(stress, normals)]
-    for (selected, color) in ((outward, red), (.!outward, blue))
-        outlines = reduce(vcat, arrows[selected]; init=[(NaN, NaN)])
-        plot!(outlines; seriestype=:shape, c=color, lw=0)
+    # force per unit area on V, whose outward normal is -x
+    heights = -0.9:0.1:0.9
+    stress = [traction(field(x0, y, charges), (-1, 0)) for y in heights]
+    longest = maximum([hypot(Tx, Ty) for (Tx, Ty) in stress])
+    pull, push = [(NaN, NaN)], [(NaN, NaN)]
+    for (y, T) in zip(heights, stress)
+        outline = arrow((x0, y), (x0, y) .+ 0.45 .* T ./ longest, 0.02)
+        append!(T[1] < 0 ? pull : push, outline)
     end
+    plot!(pull; seriestype=:shape, c=red, lw=0, label=" pull on V  ")
+    plot!(push; seriestype=:shape, c=blue, lw=0, label=" push on V")
     draw_charges!(charges)
+
+    x = [-1.2:0.05:-0.6; -0.4:0.05:0.4; 0.6:0.05:1.2]
+    total = plot([-1.25, -0.5, -0.5, 0.5, 0.5, 1.25], [0.0, 0.0, q, q, 0.0, 0.0];
+                 c=:gray, lw=2, xlims=(-1.25, 1.25), ylims=(-1.3, 1.3),
+                 xlabel=tex("x/d"), ylabel=tex("F_x\\;(q_1^2/4πε_0 d^2)"))
+    scatter!(x, [force(charges, a) for a in x]; c=:white, markersize=3)
+    scatter!([x0], [force(charges, x0)]; c=:black, markersize=6)
+    legend_entry!(-1.2, -1.08, 0.95, "Coulomb's law"; size=9, c=:gray, lw=2)
+    legend_entry!(0.65, 0.65, 0.95, " stress tensor"; size=9, c=:white,
+                  marker=(:circle, 3))
+    picture(plot(lines, total; size=(560, 700),
+                 layout=grid(2, 1, heights=[0.7, 0.3])))
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
-LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
+AbstractPlutoDingetjes = "6e696c72-6542-2067-7265-42206c756150"
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
-PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 
 [compat]
-LaTeXStrings = "~1.4.1"
+AbstractPlutoDingetjes = "~1.4.1"
 Plots = "~1.41.11"
-PlutoUI = "~0.7.84"
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000002
@@ -171,7 +236,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "2c52673802d781d2f8d8f3cace0e981bfb6cb9e8"
+project_hash = "4559c0889c1626846be57acdaf5e6db249663f3e"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
@@ -337,11 +402,15 @@ uuid = "7b1f6079-737a-58dc-b8bc-7a2ca5c1b5ee"
 version = "1.11.0"
 
 [[deps.FixedPointNumbers]]
-deps = ["Random", "Statistics"]
-git-tree-sha1 = "59af96b98217c6ef4ae0dfe065ac7c20831d1a84"
+deps = ["Random"]
+git-tree-sha1 = "f17c93b5811e7f861842a2c15efbf67b631d3b4b"
 registries = "General"
 uuid = "53c48c17-4a7d-5ca2-90c5-79b7896eea93"
-version = "0.8.6"
+version = "0.9.4"
+weakdeps = ["Statistics"]
+
+    [deps.FixedPointNumbers.extensions]
+    FixedPointNumbersStatisticsExt = "Statistics"
 
 [[deps.Fontconfig_jll]]
 deps = ["Artifacts", "Bzip2_jll", "Expat_jll", "FreeType2_jll", "JLLWrappers", "Libdl", "Libuuid_jll", "Zlib_jll"]
@@ -431,27 +500,6 @@ git-tree-sha1 = "3373195b17beba7ccc1c82f00db9859e82f74c6b"
 registries = "General"
 uuid = "2e76f6c2-a576-52d4-95c1-20adfe4de566"
 version = "100.15002.0+0"
-
-[[deps.Hyperscript]]
-deps = ["Test"]
-git-tree-sha1 = "179267cfa5e712760cd43dcae385d7ea90cc25a4"
-registries = "General"
-uuid = "47d2ed2b-36de-50cf-bf87-49c2cf4b8b91"
-version = "0.0.5"
-
-[[deps.HypertextLiteral]]
-deps = ["Tricks"]
-git-tree-sha1 = "d1a86724f81bcd184a38fd284ce183ec067d71a0"
-registries = "General"
-uuid = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
-version = "1.0.0"
-
-[[deps.IOCapture]]
-deps = ["Logging", "Random"]
-git-tree-sha1 = "0ee181ec08df7d7c911901ea38baf16f755114dc"
-registries = "General"
-uuid = "b5f81e59-6552-4d32-b1f0-c071b021bf89"
-version = "1.0.0"
 
 [[deps.InteractiveUtils]]
 deps = ["Markdown"]
@@ -655,12 +703,6 @@ version = "1.0.6"
 uuid = "56ddb016-857b-54e1-b83d-db4d58db5568"
 version = "1.11.0"
 
-[[deps.MIMEs]]
-git-tree-sha1 = "c64d943587f7187e751162b3b84445bbbd79f691"
-registries = "General"
-uuid = "6c6e2e6c-3030-632d-7369-2d6c69616d65"
-version = "1.1.0"
-
 [[deps.MacroTools]]
 git-tree-sha1 = "8411b920f59d8c0e5bab56748e0619275dc13bbb"
 registries = "General"
@@ -814,13 +856,6 @@ version = "1.41.11"
     IJulia = "7073ff75-c697-5162-941a-fcdaad2a7d2a"
     ImageInTerminal = "d8c32880-2388-543b-8c61-d9f865259254"
     Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
-
-[[deps.PlutoUI]]
-deps = ["AbstractPlutoDingetjes", "Base64", "ColorTypes", "Dates", "Downloads", "FixedPointNumbers", "Hyperscript", "HypertextLiteral", "IOCapture", "InteractiveUtils", "Logging", "MIMEs", "Markdown", "Random", "Reexport", "URIs", "UUIDs"]
-git-tree-sha1 = "9869376035f47756b8b8e711fd0d06a06d51da6f"
-registries = "General"
-uuid = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
-version = "0.7.84"
 
 [[deps.PrecompileTools]]
 deps = ["Preferences"]
@@ -1042,19 +1077,6 @@ version = "0.1.1"
 deps = ["InteractiveUtils", "Logging", "Random", "Serialization"]
 uuid = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 version = "1.11.0"
-
-[[deps.Tricks]]
-git-tree-sha1 = "311349fd1c93a31f783f977a71e8b062a57d4101"
-registries = "General"
-uuid = "410a4b4d-49e4-4fbc-ab6d-cb71b17b3775"
-version = "0.1.13"
-
-[[deps.URIs]]
-deps = ["Serialization"]
-git-tree-sha1 = "ee4b889033ad0f46b3f32b0f43dd3609494beaed"
-registries = "General"
-uuid = "5c2747f8-b7ea-4ff2-ba2e-563bfd36b1d4"
-version = "1.8.0"
 
 [[deps.UUIDs]]
 deps = ["Random", "SHA"]
@@ -1427,6 +1449,7 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═044452f9-38ab-4434-bff9-6ba2a02320d8
 # ╠═4b81c85b-39e9-40e8-8a1f-5c2d639a8022
 # ╠═4f6d58fd-09b8-47dc-8a00-80051f6781ed
+# ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═5447648b-1bc8-42af-8774-36b8a41d7386
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002
