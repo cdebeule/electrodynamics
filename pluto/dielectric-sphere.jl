@@ -36,20 +36,26 @@ end;
 md"""
 # Dielectric Sphere in a Uniform Electric Field
 
-This notebook visualizes the field of a neutral **dielectric sphere** in a uniform applied field ``E_0 \hat{\mathbf{z}}``. Change the dielectric constant ``\varepsilon_r`` of the sphere, or switch off the applied field.
+This notebook visualizes the field of a neutral **dielectric sphere** in a uniform applied field ``E_0 \hat{\mathbf{z}}``. Change the dielectric constant ``\varepsilon_r`` of the sphere, compare the field lines of ``\mathbf{E}``, ``\mathbf{D}``, and ``\mathbf{P}``, or switch off the applied field.
 """
 
 # ╔═╡ f5d5e96e-edb8-4348-b3c2-7aa3b8eced23
 md"""
 ### What you see
 
-The **equipotentials** are shown in blue and the **field lines of** ``\mathbf{D}`` in red. There is no free charge, so these lines pass through the surface of the sphere without starting or ending there. Both inside and outside, ``\mathbf{E}`` points in the same direction as ``\mathbf{D}``.
+The **equipotentials** are shown in blue and the **field lines** in red. The color of the surface shows the **bound charge** ``\sigma_b = \mathbf{P} \cdot \hat{\mathbf{r}}``, red for positive and blue for negative.
 
-The color of the surface shows the **bound charge** ``\sigma_b = \mathbf{P} \cdot \hat{\mathbf{r}}``, red for positive and blue for negative. This charge weakens the field inside the sphere.
+- The field lines of ``\mathbf{E}`` can start and end on the bound charge. This charge weakens the field inside the sphere, so there are fewer lines inside.
+
+- The field lines of ``\mathbf{D}`` only start and end on free charge. There is none here, so they pass through the surface.
+
+- The field lines of the polarization ``\mathbf{P}`` go from the negative to the positive bound charge. There is no polarization outside the sphere.
 
 ### Things to try
 
-- Increase ``\varepsilon_r``. The field inside becomes weaker, and for ``\varepsilon_r \to \infty`` it vanishes, as in a conductor.
+- Increase ``\varepsilon_r``. The electric field inside becomes weaker, and for ``\varepsilon_r \to \infty`` it vanishes, as in a conductor. All its field lines then end on the surface.
+
+- Do the same for ``\mathbf{D}`` and ``\mathbf{P}``. They do not vanish inside. Because ``\mathbf{D} = \varepsilon_0 \mathbf{E} + \mathbf{P}``, both approach the same value, ``3 \varepsilon_0 \mathbf{E}_0``.
 
 - Switch off the applied field. You then only see the field of the bound charge, which is the field of a uniformly polarized sphere. Inside, ``\mathbf{E}`` now points against ``\mathbf{D}``.
 
@@ -59,33 +65,46 @@ The configuration is axisymmetric about the ``z`` axis, so the problem reduces t
 
 - The **electric potential** ``V(x,z)``, whose level curves are the equipotentials.
 
-- The **stream function** ``\psi(x,z)``, whose level curves are the field lines of ``\mathbf{D}``.
+- The **stream function** ``\psi(x,z)``, whose level curves are the field lines of ``\mathbf{E}``, ``\mathbf{D}``, or ``\mathbf{P}``.
 
-Each of them is the sum of the applied field and the field of the polarized sphere (the terms with ``\alpha``):
+The potential is the sum of the applied field and the field of the polarized sphere (the term with ``\alpha``):
 
 ```math
 V = \left[ \alpha f(r) - 1 \right] E_0 z,
 \qquad
-\psi = \left[ \alpha f(r) + \frac{1}{2} \right] E_0 x^2,
-\qquad
 f(r) = \begin{cases} 1 & r < R \\ R^3 / r^3 & r > R \end{cases}
 ```
 
-with ``R`` the radius of the sphere, and ``\alpha = (\varepsilon_r - 1) / (\varepsilon_r + 2)`` its polarizability in units of ``4\pi\varepsilon_0 R^3``.
+with ``R`` the radius of the sphere, and ``\alpha = (\varepsilon_r - 1) / (\varepsilon_r + 2)`` its polarizability in units of ``4\pi\varepsilon_0 R^3``. Inside, all fields are uniform and point along ``z``:
+
+```math
+E = (1 - \alpha) E_0,
+\qquad
+D = (1 + 2\alpha) \, \varepsilon_0 E_0,
+\qquad
+P = 3\alpha \, \varepsilon_0 E_0
+```
+
+A uniform field ``F`` has the stream function ``\psi = F x^2 / 2``. Outside, ``\mathbf{P} = 0``, and ``\mathbf{E} = \mathbf{D} / \varepsilon_0`` has the stream function ``\psi = \left( \alpha R^3 / r^3 + \frac{1}{2} \right) E_0 x^2``.
 
 ### Code
 
 The function `figure` makes the picture, with the functions that it uses below it. Change something and press Shift + Enter to see what happens. The code uses the radius ``R`` as the unit of length.
 """
 
-# ╔═╡ ff0fb333-6248-4e0d-829d-c022a50f2f65
-f(r) = r < 1 ? 1.0 : 1 / r^3;
-
 # ╔═╡ c8604476-2c82-4e67-a8eb-4e925ace3714
-potential(x, z, α, E0) = (α * f(hypot(x, z)) - E0) * z;
+potential(x, z, α, E0) = (α / max(1, hypot(x, z))^3 - E0) * z;
+
+# ╔═╡ ff0fb333-6248-4e0d-829d-c022a50f2f65
+# Uniform field inside the sphere, for the field E, D, or P.
+inside(field, α, E0) = field == "E" ? E0 - α : field == "D" ? E0 + 2α : 3α;
 
 # ╔═╡ 47f2c677-5351-4160-9758-03876314021c
-stream(x, z, α, E0) = (α * f(hypot(x, z)) + E0 / 2) * x^2;
+function stream(x, z, field, α, E0)
+    r = hypot(x, z)
+    r < 1 && return inside(field, α, E0) * x^2 / 2
+    field == "P" ? 0.0 : (α / r^3 + E0 / 2) * x^2
+end;
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
 begin
@@ -102,6 +121,9 @@ begin
 
     CheckBox(default) =
         Input("<input type=checkbox $(default ? "checked" : "")>", default, identity)
+
+    Choice(values) =
+        Input("<select><option>$(join(values, "<option>"))</select>", values[1], identity)
 
     # Slider through a list of values, with the value next to it.
     Slider(values, default) = Input("""
@@ -140,17 +162,18 @@ end
 
 # ╔═╡ 31a4d05b-5867-4ed6-a532-5aa033b066dd
 md"""
-dielectric constant ``\varepsilon_r`` $(@bind εr Slider([1:0.5:5; 6:10; 20; 50; 100; 1000], 4.0)) ``\quad`` applied field $(@bind applied CheckBox(true))
+dielectric constant ``\varepsilon_r`` $(@bind εr Slider([1:0.5:5; 6:10; 20; 50; 100; 1000], 4.0)) ``\quad`` field lines of $(@bind field Choice(["E", "D", "P"])) ``\quad`` applied field $(@bind applied CheckBox(true))
 """
 
 # ╔═╡ 6d516cfd-a8fb-41ab-b474-96bbce7bb8aa
-function figure(εr, applied)
+function figure(εr, field, applied)
     xs = zs = range(-2.5, 2.5, length=150)
     α = (εr - 1) / (εr + 2)
     E0 = applied ? 1 : 0
     V = [potential(x, z, α, E0) for x in xs, z in zs]
-    ψ = [stream(x, z, α, E0) for x in xs, z in zs]
-    E = round(E0 - α, digits=2)             # inside the sphere
+    ψ = [stream(x, z, field, α, E0) for x in xs, z in zs]
+    F = round(inside(field, α, E0), sigdigits=2)        # for the title
+    unit = field == "E" ? "E_0" : "ε_0 E_0"
 
     # the sphere, the equipotentials, and the field lines
     θ = range(0, 2π, length=181)
@@ -158,22 +181,22 @@ function figure(εr, applied)
     plot(z, x; seriestype=:shape, c=:gray92, lw=0, size=(560, 610),
          aspect_ratio=:equal, xlims=(-2.5, 2.5), ylims=(-2.5, 2.5),
          xlabel=tex("z/R"), ylabel=tex("x/R"), legend=:outertop, legend_columns=2,
-         title=tex("E_z = {$E}\\, E_0\\;\\mathrm{inside}"), titlefontsize=14,
-         titlelocation=(0.5, 1.18), top_margin=3Plots.mm)
-    contour!(zs, xs, V; levels=-3:0.2:3, c=blue)
-    contour!(zs, xs, ψ; levels=[(0.2k - 0.1)^2 / 2 for k in 1:13], c=red)
+         title=tex("$(field)_z = {$F}\\, $unit\\;\\mathrm{inside}"),
+         titlefontsize=14, titlelocation=(0.5, 1.18), top_margin=3Plots.mm)
+    contour!(zs, xs, V; levels=-2.9:0.2:2.9, c=blue)
+    contour!(zs, xs, abs.(ψ); levels=[(0.2k - 0.1)^2 / 2 for k in 1:13], c=red)
 
     # bound charge on the surface
     colors = cgrad(:coolwarm)[(1 .+ α .* z) ./ 2]
-    plot!(z, x; c=colors, lw=7)
+    plot!(z, x; c=colors, lw=9)
 
     # legend
     plot!([NaN], [NaN]; c=blue, label=tex("\\;V(x,z)\\qquad"))
-    plot!([NaN], [NaN]; c=red, label=tex("\\;ψ(x,z)"))
+    plot!([NaN], [NaN]; c=red, label=tex("\\;ψ(x,z)\\;\\mathrm{of}\\;$field"))
 end;
 
 # ╔═╡ 6d516cfd-a8fb-41ab-b474-96bbce7bb8a0
-picture(figure, εr, applied)
+picture(figure, εr, field, applied)
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e8
 # Layout of this page. The space of the sliders and the figure is kept free from the
