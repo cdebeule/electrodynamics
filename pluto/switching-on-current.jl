@@ -25,15 +25,17 @@ end
 begin
     using Plots, LaTeXStrings
     using PlutoUI: Slider
-    using PlutoUI.ExperimentalLayout: vbox, hbox
-    using HypertextLiteral: @htl
-    using AbstractPlutoDingetjes: Bonds
 
     blue = RGB(0.23, 0.30, 0.75)
-    ENV["GKS_WSTYPE"] = "nul"      # otherwise, every plot is drawn twice
-    default(framestyle=:box, grid=false, lw=1.3, colorbar=false, label=false,
-            fg_legend=:transparent, bg_legend=:transparent, fmt=:png, dpi=150)
-end;
+    default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
+            tickfontsize=10, guidefontsize=14, overwrite_figure=false,
+            fmt=:png, dpi=150)
+    html"""<style>
+    bond input { vertical-align: middle }
+    bond output { min-width: 2.2em; transform: none !important }
+    pluto-output img { max-width: 490px }
+    </style>"""
+end
 
 # ╔═╡ 88c82f17-af46-4aed-9c6a-d17723d6bdcd
 md"""
@@ -56,7 +58,7 @@ The **electric field** is shown in color, blue for a field opposite to the curre
 
 # ╔═╡ ad8f2657-4e0b-4171-a770-b4fb0ce78ddf
 md"""
-The functions below give the fields of a current that grows linearly from ``t = 0``, in units where ``c = 1`` and ``\mu_0 I_0 / 2\pi = 1``. The level curves of the **vector potential** ``A_z``, with ``E_z = -\partial A_z / \partial t`` and ``B = -\partial A_z / \partial s``, are the magnetic field lines.
+The functions below give the fields of a current that grows linearly from ``t = 0``, in units where ``c = 1`` and ``\mu_0 I_0 / 2\pi = 1``. The **vector potential** ``A_z`` gives the flux between a point and the edge of the field, with ``E_z = -\partial A_z / \partial t`` and ``B = -\partial A_z / \partial s``.
 """
 
 # ╔═╡ 277c7e5a-fc00-4fe6-8f18-3d38840bfb30
@@ -72,98 +74,87 @@ A(s, t) = s < t ? t * log((t + sqrt(t^2 - s^2)) / s) - sqrt(t^2 - s^2) : 0.0;
 "Field `f` of a current that grows for a time `T` and then stays constant."
 switched(f, s, t, T) = (f(s, t) - f(s, t - T)) / T;
 
+# ╔═╡ 4bacda67-eb66-4e7e-8962-678d4f6ea75b
+"Legend entry at height `y`, with a line sample from `x1` to `x2`."
+function legend_entry!(x1, x2, y, label; style...)
+    plot!([x1, x2], [y, y]; style...)
+    annotate!(x2 + (x2 - x1) / 5, y, text(label, 12, :left))
+end;
+
 # ╔═╡ 93b428f4-bd37-45a2-b5cc-a8332b01bfd8
 begin
-    "A slider for the time with a play button, which runs through `values` in `seconds`."
-    struct TimeSlider
-        values::AbstractRange
-        default::Float64
-        seconds::Float64
-    end
-
-    TimeSlider(values, default; seconds=4) = TimeSlider(values, default, seconds)
-
-    Bonds.initial_value(s::TimeSlider) = s.default
-
-    Base.show(io::IO, m::MIME"text/html", s::TimeSlider) = show(io, m, @htl("""
-    <span style="white-space: nowrap">
-    <input type="range" min=$(first(s.values)) max=$(last(s.values)) step=$(step(s.values)) value=$(s.default)>
-    <output style="display: inline-block; width: 2.3em; font: 15px system-ui, sans-serif"></output>
-    <button>play</button>
+    "Button that moves the slider of a variable through its values in `seconds`, in a loop."
+    play_button(variable; seconds=4) = HTML("""
+    <button style="width: 4em">play</button>
     <script>
-    const span = currentScript.parentElement, [input, output, button] = span.children
-    const min = +input.min, max = +input.max, digits = input.step.split(".")[1]?.length ?? 0
-    let start = null                            // start of the loop, or null when paused
+    const button = currentScript.previousElementSibling, time = $(1000seconds)
+    const slider = document.querySelector("bond[def=$variable] input")
+    let start = null                // when the loop started, or null when paused
     const play = now => {
         if (start === null) return
-        input.value = min + ((now - start) / $(1000s.seconds)) % 1 * (max - min)
-        input.dispatchEvent(new Event("input", {bubbles: true}))
+        slider.value = 1 + (now - start) / time % 1 * (slider.max - 1)
+        slider.dispatchEvent(new Event("input", {bubbles: true}))
         requestAnimationFrame(play)
     }
-    input.oninput = () => { span.value = +input.value; output.textContent = span.value.toFixed(digits) }
-    input.onpointerdown = () => { start = null; button.textContent = "play" }
     button.onclick = () => {
-        const fraction = (input.value - min) / (max - min)
-        start = start === null ? performance.now() - fraction * $(1000s.seconds) : null
+        start = start === null ? performance.now() - (slider.value - 1) / (slider.max - 1) * time : null
         button.textContent = start === null ? "play" : "pause"
         requestAnimationFrame(play)
     }
-    input.oninput()
+    slider.addEventListener("pointerdown", () => { if (start !== null) button.click() })
     invalidation.then(() => start = null)
     </script>
-    </span>
-    """))
+    """)
 
     md"""
-    **Time slider.** `TimeSlider` is a slider with a button that plays the time in a loop.
+    **Play button.** `play_button` moves the slider of a variable through its values, in a loop.
     """
 end
 
 # ╔═╡ c655a28d-1c56-4f97-a2e8-bc13227039fd
-vbox([
-    html"<style>pluto-output img { max-width: 480px }</style>",     # size of the plot
-    hbox([
-        md"time ``ct \,``",
-        md"$(@bind t TimeSlider(0:0.1:14, 6.0))"]),
-    hbox([
-        md"switching time ``cT \,``",
-        md"$(@bind T Slider(0.5:0.5:6, default=1.0, show_value=true))"])
-])
+md"""
+time ``ct`` $(@bind t Slider(0:0.1:14, default=6.0, show_value=true)) $(play_button(:t)) \
+switching time ``cT`` $(@bind T Slider(0.5:0.5:6, default=1.0, show_value=true))
+"""
 
 # ╔═╡ 973ab7a7-0390-461a-a5d1-11dd0c25f1a8
 let
     L = 10
-    xs = range(-L, L, length=160)       # even, so no point lies on the wire
-    s = [hypot(x, y) for y in xs, x in xs]
+    xs = range(-L, L, length=200)       # even, so no point lies on the wire
+    Ez = [switched(E, hypot(x, y), t, T) for y in xs, x in xs]
 
-    picture = heatmap(xs, xs, switched.(E, s, t, T); c=:coolwarm, clims=(-1, 1),
-                      xlims=(-L, L), ylims=(-L, L), ylabel=L"y",
-                      bottom_margin=-5Plots.mm)
-    contour!(xs, xs, switched.(A, s, t, T) / 8; levels=(0.1:0.2:6) / 8,
-             c=:black, lw=0.8)              # divided by 8 to stay within clims
+    # field lines are circles, with the same flux A between neighbors
+    s = range(0.02, 1.5L, length=3000)
+    As = switched.(A, s, t, T)
+    radii = [s[searchsortedlast(As, a, rev=true)] for a in 0.1:0.2:As[1]]
+    φ = [range(0, 2π, length=121); NaN]         # NaN separates the circles
 
-    x = [range(-L, -0.05, length=400); NaN; range(0.05, L, length=400)]
+    picture = heatmap(xs, xs, Ez; c=:coolwarm, clims=(-1, 1), xlims=(-L, L),
+                      ylims=(-L, L), ylabel=L"y", bottom_margin=-5Plots.mm)
+    plot!([r * cos(a) for r in radii for a in φ],
+          [r * sin(a) for r in radii for a in φ]; c=:black, lw=0.8)
+
+    x = [-reverse(s); NaN; s]
     I = clamp(t / T, 0, 1)
     profile = plot(x, I ./ x; c=:gray, ls=:dash, lw=2, xlims=(-L, L),
-                   ylims=(-1.6, 1.6), label=L"\mathrm{quasistatic}\;B_y",
-                   legend=:topleft, xlabel=L"x")
-    plot!(x, sign.(x) .* switched.(B, abs.(x), t, T); c=:black, lw=2, label=L"B_y")
-    plot!(x, switched.(E, abs.(x), t, T); c=blue, lw=2, label=L"E_z/c")
-    plot(picture, profile; layout=grid(2, 1, heights=[0.73, 0.27]), size=(480, 655))
+                   ylims=(-1.6, 1.6), xlabel=L"x")
+    plot!(x, sign.(x) .* switched.(B, abs.(x), t, T); c=:black, lw=2)
+    plot!(x, switched.(E, abs.(x), t, T); c=blue, lw=2)
+    legend_entry!(-9.5, -7.2, 1.3, L"\mathrm{quasistatic}\;B_y";
+                  c=:gray, lw=2, ls=:dash)
+    legend_entry!(-9.5, -7.2, 0.85, L"B_y"; c=:black, lw=2)
+    legend_entry!(-9.5, -7.2, 0.4, L"E_z/c"; c=blue, lw=2)
+    plot(picture, profile; layout=grid(2, 1, heights=[0.73, 0.27]), size=(490, 655))
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
-AbstractPlutoDingetjes = "6e696c72-6542-2067-7265-42206c756150"
-HypertextLiteral = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
 LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
 PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 
 [compat]
-AbstractPlutoDingetjes = "~1.4.1"
-HypertextLiteral = "~1.0.0"
 LaTeXStrings = "~1.4.1"
 Plots = "~1.41.11"
 PlutoUI = "~0.7.84"
@@ -175,7 +166,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "9193f58390489d3513f4f54e2bf51b24066a59cf"
+project_hash = "2c52673802d781d2f8d8f3cace0e981bfb6cb9e8"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
@@ -1429,6 +1420,7 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═24a1f658-31f2-4d3d-bc16-6e74fbc9c734
 # ╠═1ca1a55d-4dac-4fb5-a369-ddfab12353de
 # ╠═4bacda67-eb66-4e7e-8962-678d4f6ea75a
+# ╠═4bacda67-eb66-4e7e-8962-678d4f6ea75b
 # ╟─93b428f4-bd37-45a2-b5cc-a8332b01bfd8
 # ╠═9b2b74f6-ed37-4aa7-a3df-5c5cf64fc65f
 # ╟─00000000-0000-0000-0000-000000000001

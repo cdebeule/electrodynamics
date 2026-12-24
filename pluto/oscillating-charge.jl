@@ -25,14 +25,16 @@ end
 begin
     using Plots, LaTeXStrings
     using PlutoUI: Slider
-    using PlutoUI.ExperimentalLayout: vbox, hbox
-    using HypertextLiteral: @htl
-    using AbstractPlutoDingetjes: Bonds
 
-    ENV["GKS_WSTYPE"] = "nul"      # otherwise, every plot is drawn twice
-    default(framestyle=:box, grid=false, lw=1.3, colorbar=false, label=false,
+    default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
+            tickfontsize=10, guidefontsize=14, overwrite_figure=false,
             fmt=:png, dpi=150)
-end;
+    html"""<style>
+    bond input { vertical-align: middle }
+    bond output { min-width: 2.2em; transform: none !important }
+    pluto-output img { max-width: 480px }
+    </style>"""
+end
 
 # ╔═╡ 1284cc4f-851f-41dc-b225-22e578a19e56
 md"""
@@ -92,86 +94,63 @@ end;
 # ╔═╡ 1cee17a6-0364-46e3-b832-a1c245a2a928
 "Field line that leaves the charge at an angle `α` (degrees) in its rest frame."
 function field_line(α, t, v0, L)
-    map(range(0, L, length=500)) do R           # R = c (t - tr)
+    line = map(range(0, L, length=400)) do R    # R = c (t - tr)
         (; w, v) = charge(t - R, v0)
         γinv, D = sqrt(1 - v^2), 1 + v * cosd(α)
         (R * γinv * sind(α) / D, w + R * (cosd(α) + v) / D)
     end
+    [line; (NaN, NaN)]                          # NaN separates the lines
 end;
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
 begin
-    "A slider for the time with a play button, which runs through `values` in `seconds`."
-    struct TimeSlider
-        values::AbstractRange
-        default::Float64
-        seconds::Float64
-    end
-
-    TimeSlider(values, default; seconds=4) = TimeSlider(values, default, seconds)
-
-    Bonds.initial_value(s::TimeSlider) = s.default
-
-    Base.show(io::IO, m::MIME"text/html", s::TimeSlider) = show(io, m, @htl("""
-    <span style="white-space: nowrap">
-    <input type="range" min=$(first(s.values)) max=$(last(s.values)) step=$(step(s.values)) value=$(s.default)>
-    <output style="display: inline-block; width: 2.3em; font: 15px system-ui, sans-serif"></output>
-    <button>play</button>
+    "Button that moves the slider of a variable through its values in `seconds`, in a loop."
+    play_button(variable; seconds=4) = HTML("""
+    <button style="width: 4em">play</button>
     <script>
-    const span = currentScript.parentElement, [input, output, button] = span.children
-    const min = +input.min, max = +input.max, digits = input.step.split(".")[1]?.length ?? 0
-    let start = null                            // start of the loop, or null when paused
+    const button = currentScript.previousElementSibling, time = $(1000seconds)
+    const slider = document.querySelector("bond[def=$variable] input")
+    let start = null                // when the loop started, or null when paused
     const play = now => {
         if (start === null) return
-        input.value = min + ((now - start) / $(1000s.seconds)) % 1 * (max - min)
-        input.dispatchEvent(new Event("input", {bubbles: true}))
+        slider.value = 1 + (now - start) / time % 1 * (slider.max - 1)
+        slider.dispatchEvent(new Event("input", {bubbles: true}))
         requestAnimationFrame(play)
     }
-    input.oninput = () => { span.value = +input.value; output.textContent = span.value.toFixed(digits) }
-    input.onpointerdown = () => { start = null; button.textContent = "play" }
     button.onclick = () => {
-        const fraction = (input.value - min) / (max - min)
-        start = start === null ? performance.now() - fraction * $(1000s.seconds) : null
+        start = start === null ? performance.now() - (slider.value - 1) / (slider.max - 1) * time : null
         button.textContent = start === null ? "play" : "pause"
         requestAnimationFrame(play)
     }
-    input.oninput()
+    slider.addEventListener("pointerdown", () => { if (start !== null) button.click() })
     invalidation.then(() => start = null)
     </script>
-    </span>
-    """))
+    """)
 
     md"""
-    **Time slider.** `TimeSlider` is a slider with a button that plays the time in a loop.
+    **Play button.** `play_button` moves the slider of a variable through its values, in a loop.
     """
 end
 
 # ╔═╡ 15f416c3-3c1f-4e6f-9785-9338145e7acb
-vbox([
-    html"<style>pluto-output img { max-width: 480px }</style>",     # size of the plot
-    hbox([
-        md"largest speed ``v_0/c \,``",
-        md"$(@bind v0 Slider(0.05:0.05:0.9, default=0.2, show_value=true))"]),
-    hbox([
-        md"time ``\omega t / 2\pi \,``",
-        md"$(@bind t TimeSlider(0:0.02:1, 0.1))"])
-])
+md"""
+largest speed ``v_0/c`` $(@bind v0 Slider(0.05:0.05:0.9, default=0.2, show_value=true)) \
+time ``\omega t / 2\pi`` $(@bind t Slider(0:0.02:1, default=0.1, show_value=true)) $(play_button(:t))
+"""
 
 # ╔═╡ f3b427db-ff32-45a3-8054-7c946116efd9
 let
     L = 2.5                                     # in units of the wavelength
-    xs, zs = range(0.01, L, length=90), range(-L, L, length=180)
+    xs, zs = range(0.01, L, length=100), range(-L, L, length=200)
     Er = [radiation(x, z, t, v0) for z in zs, x in xs]
 
     picture = heatmap([-reverse(xs); xs], zs, [reverse(Er, dims=2) Er]; c=:coolwarm,
                       clims=(-1.5, 1.5), xlims=(-L, L), ylims=(-L, L),
                       ylabel=L"z/\lambda", bottom_margin=-5Plots.mm)
-    for α in 11.25:22.5:360
-        plot!(field_line(α, t, v0, 1.6L); c=:black, lw=1)
-    end
+    plot!(reduce(vcat, field_line.(11.25:22.5:360, t, v0, 1.6L)); c=:black, lw=1)
     scatter!([0], [charge(t, v0).w]; c=:black, markersize=6)
 
-    x = [range(-L, -0.1, length=300); NaN; range(0.1, L, length=300)]
+    x = [range(-L, -0.2, length=300); NaN; range(0.2, L, length=300)]
     profile = plot(x, [-1 ./ abs.(x) 1 ./ abs.(x)]; c=:gray, ls=:dash,
                    xlims=(-L, L), ylims=(-3, 3), xlabel=L"x/\lambda",
                    ylabel=L"-E_\theta")
@@ -182,15 +161,11 @@ end
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
-AbstractPlutoDingetjes = "6e696c72-6542-2067-7265-42206c756150"
-HypertextLiteral = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
 LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
 PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 
 [compat]
-AbstractPlutoDingetjes = "~1.4.1"
-HypertextLiteral = "~1.0.0"
 LaTeXStrings = "~1.4.1"
 Plots = "~1.41.11"
 PlutoUI = "~0.7.84"
@@ -202,7 +177,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "9193f58390489d3513f4f54e2bf51b24066a59cf"
+project_hash = "2c52673802d781d2f8d8f3cace0e981bfb6cb9e8"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"

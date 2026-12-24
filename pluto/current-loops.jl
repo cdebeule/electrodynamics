@@ -25,12 +25,15 @@ end
 begin
     using Plots, LaTeXStrings
     using PlutoUI: Slider
-    using PlutoUI.ExperimentalLayout: vbox, hbox
 
     red = RGB(0.71, 0.02, 0.15)
-    ENV["GKS_WSTYPE"] = "nul"      # otherwise, every plot is drawn twice
-    default(framestyle=:box, grid=false, lw=1.3, colorbar=false, label=false)
-end;
+    default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
+            tickfontsize=10, guidefontsize=14, overwrite_figure=false)
+    html"""<style>
+    bond input { vertical-align: middle }
+    bond output { min-width: 2.2em; transform: none !important }
+    </style>"""
+end
 
 # ╔═╡ d4cf410e-9c06-489b-9059-53435aaf5701
 md"""
@@ -50,63 +53,65 @@ A(s,z) = \frac{\mu_0 I}{4\pi} \int_0^{2\pi} \frac{R \cos\phi \, d\phi}{\sqrt{R^2
 B_z(0,z) = \frac{\mu_0 I}{2} \frac{R^2}{(R^2 + z^2)^{3/2}}
 ```
 
-and the field of two loops follows from superposition. Inside the **green curve**, the field differs by less than 1% from the field at the center. The lower plot shows the field on the axis, with the contributions of the two loops dashed.
+and the field of two loops follows from superposition. The lower plot shows the field on the axis, with the contributions of the two loops dashed. For a Helmholtz coil, it is flat near the center.
+
+The loops are shown in orange. Where they cross the plane, the current flows toward us (•) or away from us (×).
 """
 
 # ╔═╡ 1d7878d4-42fe-4562-b601-452dca6ecb80
-vbox([
-    hbox([
-        md"distance ``2d/R \,``",
-        md"$(@bind D Slider(0.2:0.1:3, default=1.0, show_value=true))"]),
-    hbox([
-        md"current ratio ``I_2/I_1 \,``",
-        md"$(@bind I2 Slider(-1:0.1:1, default=1.0, show_value=true))"])
-])
+md"""
+distance ``2d/R`` $(@bind D Slider(0.2:0.1:3, default=1.0, show_value=true)) \
+current ratio ``I_2/I_1`` $(@bind I2 Slider(-1:0.1:1, default=1.0, show_value=true))
+"""
 
 # ╔═╡ 99530a80-256c-468e-a6d4-43010910d2b9
 md"""
-The functions below give the field of a loop with radius 1 at ``z = 0``, in units of its field at the center, ``\mu_0 I / 2R``. The integrals over the loop are sums over 100 points, which come in pairs with the same ``\cos\phi``.
+The functions below use the field at the center of a single loop, ``\mu_0 I / 2R``, as unit. The integral over the loop is a sum over 100 points, which come in pairs with the same ``\cos\phi``.
 """
 
 # ╔═╡ 8f8dd765-db2b-4ac6-92d7-f8b92e056de2
 const cosines = cospi.((0.5:49.5) / 50);
 
 # ╔═╡ 6d0d9d32-0477-4781-ad2d-4cf0ce62e3ee
-"Magnetic flux through a circle of radius `s`, divided by π."
-flux(s, z) = 2s * sum(c / sqrt(1 + s^2 + z^2 - 2s*c) for c in cosines) / 50;
-
-# ╔═╡ 26882bc2-a677-4f19-879c-ed8f4fb4520b
-Bz(s, z) = sum((1 - s*c) / sqrt(1 + s^2 + z^2 - 2s*c)^3 for c in cosines) / 50;
-
-# ╔═╡ 18926eff-afbb-41ee-be08-d43afd18076a
-Bs(s, z) = sum(z*c / sqrt(1 + s^2 + z^2 - 2s*c)^3 for c in cosines) / 50;
+"Flux through a circle of radius `s` at height `z` above the loop, divided by π."
+function flux(s, z)
+    Φ = 0.0
+    @simd for c in cosines
+        Φ += 2s * c / sqrt(1 + s^2 + z^2 - 2s*c)
+    end
+    Φ / length(cosines)
+end;
 
 # ╔═╡ a31ffc88-5973-470b-8ec5-ba7b7c1da0cc
-"Field or flux `f` of several loops, each given by its current and position."
-total(f, s, z, loops) = sum(I * f(s, z - z0) for (I, z0) in loops);
+"Field on the axis of the loop."
+Bz(z) = 1 / (1 + z^2)^(3/2);
+
+# ╔═╡ a31ffc88-5973-470b-8ec5-ba7b7c1da0c0
+"Draw a loop with current `I` at height `z`, and mark where it crosses the plane."
+function draw_loop!(z, I)
+    iszero(I) && return
+    φ = range(0, 2π, length=61)
+    plot!(z .+ 0.12cos.(φ), sin.(φ); c=:orange, lw=3, alpha=0.6)
+    for x in (1, -1)
+        mark = I * x > 0 ? (:circle, 3) : (:xcross, 5)  # toward or away from us
+        scatter!([z], [x]; c=:orange, markersize=10)
+        scatter!([z], [x]; c=:black, marker=mark, markerstrokewidth=2)
+    end
+end;
 
 # ╔═╡ a859a535-5865-4637-9ce9-35f53ef9cb24
 let
-    xs = zs = range(-2, 2, length=160)
-    loops = ((1.0, -D/2), (I2, D/2))            # current and position
-    Φ = [total(flux, abs(x), z, loops) for x in xs, z in zs]
-    B0 = total(Bz, 0, 0, loops)
-    δ = [hypot(total(Bz, abs(x), z, loops) - B0, total(Bs, abs(x), z, loops))
-         for x in xs, z in zs]
-
+    xs = zs = range(-2, 2, length=120)
+    Φ = [flux(abs(x), z + D/2) + I2 * flux(abs(x), z - D/2) for x in xs, z in zs]
     lines = contour(zs, xs, Φ; levels=-2.5:0.1:2.5, c=red, xlims=(-2, 2),
                     ylims=(-2, 2), ylabel=L"x/R", bottom_margin=-5Plots.mm)
-    contour!(zs, xs, δ; levels=[abs(B0) / 100], c=:green, lw=2.5)
-    for (I, z0) in loops, x in (1, -1)
-        iszero(I) && continue
-        scatter!([z0], [x]; c=:white, markersize=8)
-        annotate!(z0, x, text(I * x > 0 ? "•" : "×", 12))   # toward us or away
-    end
+    draw_loop!(-D/2, 1)
+    draw_loop!(D/2, I2)
 
-    profile = plot(zs, [I * Bz(0, z - z0) for z in zs, (I, z0) in loops];
-                   c=:gray, ls=:dash, xlims=(-2, 2), xlabel=L"z/R",
-                   ylims=I2 < 0 ? (-1.2, 1.2) : (0, 2.1), ylabel=L"B_z(0,z)")
-    plot!(zs, [total(Bz, 0, z, loops) for z in zs]; c=:black, lw=2)
+    B1, B2 = Bz.(zs .+ D/2), I2 * Bz.(zs .- D/2)
+    profile = plot(zs, [B1 B2]; c=:gray, ls=:dash, xlims=(-2, 2), xlabel=L"z/R",
+                   ylims=(-1.2, 2.2), yticks=-1:2, ylabel=L"B_z(0,z)")
+    plot!(zs, B1 + B2; c=:black, lw=2)
     plot(lines, profile; layout=grid(2, 1, heights=[0.73, 0.27]), size=(480, 655))
 end
 
@@ -1381,9 +1386,8 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╟─99530a80-256c-468e-a6d4-43010910d2b9
 # ╠═8f8dd765-db2b-4ac6-92d7-f8b92e056de2
 # ╠═6d0d9d32-0477-4781-ad2d-4cf0ce62e3ee
-# ╠═26882bc2-a677-4f19-879c-ed8f4fb4520b
-# ╠═18926eff-afbb-41ee-be08-d43afd18076a
 # ╠═a31ffc88-5973-470b-8ec5-ba7b7c1da0cc
+# ╠═a31ffc88-5973-470b-8ec5-ba7b7c1da0c0
 # ╠═26008eab-7970-4151-bc81-8fac4f5d08a3
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

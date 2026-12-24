@@ -9,13 +9,13 @@ using Markdown
 using InteractiveUtils
 
 # ╔═╡ 0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e07
-using Base64
+using Base64, TOML
 
 # ╔═╡ 0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e01
 md"""
 # Electrodynamics
 
-Click on a demonstration to open it in a new tab. The first one takes a few minutes, because Julia has to install the packages. After that, each of them starts in less than half a minute.
+Click on a demonstration to open it in a new tab. The first time, this takes a few minutes, because Julia has to install the packages. After that, each of them starts in less than half a minute.
 """
 
 # ╔═╡ 0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e03
@@ -33,11 +33,10 @@ The functions below make the menu. It lists every notebook in this folder that h
 """
 
 # ╔═╡ 0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e04
-"The settings `#> key = \"value\"` in the first lines of a notebook."
+"Title, description, and chapter of a notebook, from the lines that start with #>."
 function frontmatter(path)
-    header = Iterators.takewhile(!startswith("using"), eachline(path))
-    found = filter(!isnothing, match.(r"^#> (\w+) = \"(.*)\"$", collect(header)))
-    Dict(m[1] => m[2] for m in found)
+    lines = filter(startswith("#> "), readlines(path))
+    get(TOML.parse(join(chopprefix.(lines, "#> "), "\n")), "frontmatter", Dict())
 end;
 
 # ╔═╡ 0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e05
@@ -45,8 +44,7 @@ demonstrations = let
     notebooks = filter(endswith(".jl"), readdir(@__DIR__, join=true))
     list = [(; path, info=frontmatter(path)) for path in notebooks]
     filter!(d -> haskey(d.info, "chapter"), list)
-    number(d) = tryparse(Int, first(split(d.info["chapter"], ".")))
-    sort!(list, by=d -> something(number(d), 0))
+    sort!(list, by=d -> parse(Int, match(r"\d+", d.info["chapter"]).match))
 end;
 
 # ╔═╡ 0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e06
@@ -106,6 +104,7 @@ menu(demonstrations)
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
 Base64 = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000002
@@ -114,10 +113,29 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "ecb2f7abddeec74500f69ded078598dc5aa52d21"
+project_hash = "974091c5c30ece7088ed05fe026120fcfdda89f7"
 
 [[deps.Base64]]
 uuid = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
+version = "1.11.0"
+
+[[deps.Dates]]
+deps = ["Printf"]
+uuid = "ade2ca70-3891-5945-98fb-dc099432e06a"
+version = "1.11.0"
+
+[[deps.Printf]]
+deps = ["Unicode"]
+uuid = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+version = "1.11.0"
+
+[[deps.TOML]]
+deps = ["Dates"]
+uuid = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
+version = "1.0.3"
+
+[[deps.Unicode]]
+uuid = "4ec0a83e-493e-50e2-b9ac-8f72acf5a8f5"
 version = "1.11.0"
 """
 
