@@ -192,13 +192,7 @@ begin
     end
 
     md"""
-    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, `paint` turns values into colors, `legend_entry!` adds a line to the legend, and `arrow` gives the outline of an arrow. Click on the eye to the left to see their code. $(HTML("<style>
-    pluto-output h1 { font-size: 1.7rem }
-    pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
-    bond input { vertical-align: middle }
-    bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
-    pluto-output img { width: 470px }
-    </style>"))
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, `paint` turns values into colors, `legend_entry!` adds a line to the legend, and `arrow` gives the outline of an arrow. Click on the eye to the left to see their code.
     """
 end
 
@@ -212,7 +206,7 @@ polarization $(@bind polarization Choice(["s", "p"])) ``\quad`` time ``\omega t 
 # ╔═╡ 2f8d6881-2d9f-4b8e-a31c-719be1b540ea
 function figure(θ, n1, n2, polarization, t)
     L = 3.0
-    N = 570                                 # number of pixels
+    N = 584                                 # number of pixels
     edges = range(-L, L, length=N+1)
     centers = range(-L + L/N, L - L/N, length=N)
 
@@ -223,9 +217,9 @@ function figure(θ, n1, n2, polarization, t)
     F = [real(a * b) for a in along_x, b in [along_z(z, wave) for z in centers]]
     waves = heatmap(edges, edges, paint(F, -2, 2, coolwarm); yflip=false,
                     xlims=(-L, L), ylims=(-L, L), xlabel=tex("z/λ_0"),
-                    ylabel=tex("x/λ_0"), bottom_margin=-3Plots.mm, titlefontsize=12,
-                    title=tex("n_1 = $n1\\qquad\\qquad\\quad n_2 = $n2"))
+                    ylabel=tex("x/λ_0"), top_margin=7Plots.mm, bottom_margin=-3Plots.mm)
     plot!([0.0, 0.0], [-L, L]; c=:black)
+    annotate!([-L/2, L/2], 1.09L, [tex("n_1 = $n1"), tex("n_2 = $n2")])
 
     # arrows of the incident, reflected, and transmitted wave
     R = abs2(r)
@@ -246,12 +240,32 @@ function figure(θ, n1, n2, polarization, t)
     legend_entry!(2.0, 12.0, 0.9, tex("R_s"); c=orange, lw=2)
     legend_entry!(2.0, 12.0, 0.7, tex("R_p"); c=blue, lw=2, ls=:dash)
     scatter!([θ], [R]; c=polarization == "s" ? orange : blue, markersize=6)
-    picture(plot(waves, curves; size=(470, 690),
-                 layout=grid(2, 1, heights=[0.7, 0.3])))
+    picture(plot(waves, curves; size=(470, 718),
+                 layout=grid(2, 1, heights=[0.713, 0.287])))
 end;
 
 # ╔═╡ 2f8d6881-2d9f-4b8e-a31c-719be1b540e0
 figure(θ, n1, n2, polarization, t)
+
+# ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e8
+# Layout of this page. The space of the sliders and the figure is kept free from the
+# start, so the text does not move when they appear.
+html"""<style>
+pluto-output h1 { font-size: 1.7rem }
+pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+pluto-output h3 + ul { margin-top: 0 }
+pluto-output p:has(bond) { text-align: left }
+bond { white-space: nowrap }
+bond input { vertical-align: middle }
+bond input[type=range] { width: 130px }
+bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
+pluto-output img { width: 470px }
+[id$="67aa"] pluto-output { min-height: 74px }
+[id$="40e0"] pluto-output { min-height: 723px }
+[id$="40e0"]:not(.errored, :has(img)) pluto-output::before {
+    content: "The figure appears here when the notebook has started.";
+}
+</style>"""
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1482,5 +1496,6 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═4b81c85b-39e9-40e8-8a1f-5c2d639a8021
 # ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═e713ad0e-c142-43bd-8721-de61104a1d07
+# ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e8
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

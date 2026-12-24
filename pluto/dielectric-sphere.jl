@@ -139,12 +139,7 @@ begin
     tex(formula) = "\$" * formula * "\$"
 
     md"""
-    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, and `tex` writes a formula in a plot. Click on the eye to the left to see their code. $(HTML("<style>
-    pluto-output h1 { font-size: 1.7rem }
-    pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
-    bond input { vertical-align: middle }
-    bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
-    </style>"))
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, and `tex` writes a formula in a plot. Click on the eye to the left to see their code.
     """
 end
 
@@ -165,10 +160,11 @@ function figure(εr, applied)
     # the sphere, the equipotentials, and the field lines
     θ = range(0, 2π, length=181)
     z, x = cos.(θ), sin.(θ)
-    plot(z, x; seriestype=:shape, c=:gray92, lw=0, size=(560, 600),
+    plot(z, x; seriestype=:shape, c=:gray92, lw=0, size=(560, 610),
          aspect_ratio=:equal, xlims=(-2.5, 2.5), ylims=(-2.5, 2.5),
          xlabel=tex("z/R"), ylabel=tex("x/R"), legend=:outertop, legend_columns=2,
-         title=tex("E_z = {$E}\\, E_0\\;\\mathrm{inside}"), titlefontsize=14)
+         title=tex("E_z = {$E}\\, E_0\\;\\mathrm{inside}"), titlefontsize=14,
+         titlelocation=(0.5, 1.18), top_margin=3Plots.mm)
     contour!(zs, xs, V; levels=-3:0.2:3, c=blue)
     contour!(zs, xs, ψ; levels=[(0.2k - 0.1)^2 / 2 for k in 1:13], c=red)
 
@@ -184,6 +180,25 @@ end;
 
 # ╔═╡ 6d516cfd-a8fb-41ab-b474-96bbce7bb8a0
 figure(εr, applied)
+
+# ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e8
+# Layout of this page. The space of the sliders and the figure is kept free from the
+# start, so the text does not move when they appear.
+html"""<style>
+pluto-output h1 { font-size: 1.7rem }
+pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+pluto-output h3 + ul { margin-top: 0 }
+pluto-output p:has(bond) { text-align: left }
+bond { white-space: nowrap }
+bond input { vertical-align: middle }
+bond input[type=range] { width: 130px }
+bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
+[id$="66dd"] pluto-output { min-height: 24px }
+[id$="b8a0"] pluto-output { min-height: 616px }
+[id$="b8a0"]:not(.errored, :has(img)) pluto-output::before {
+    content: "The figure appears here when the notebook has started.";
+}
+</style>"""
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1415,5 +1430,6 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═ff0fb333-6248-4e0d-829d-c022a50f2f65
 # ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═aa757522-1cc2-4ac7-bda7-e8e00cd11312
+# ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e8
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

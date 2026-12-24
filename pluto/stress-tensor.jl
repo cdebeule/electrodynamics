@@ -172,12 +172,7 @@ begin
     end
 
     md"""
-    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, `draw_charges!` marks the charges, and `arrow` gives the outline of an arrow. Click on the eye to the left to see their code. $(HTML("<style>
-    pluto-output h1 { font-size: 1.7rem }
-    pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
-    bond input { vertical-align: middle }
-    bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
-    </style>"))
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, `draw_charges!` marks the charges, and `arrow` gives the outline of an arrow. Click on the eye to the left to see their code.
     """
 end
 
@@ -198,10 +193,11 @@ function figure(q, x0)
 
     # the volume V, the field lines, and the plane
     plot([x0, 1.25, 1.25, x0], [-1.0, -1.0, 1.0, 1.0]; seriestype=:shape,
-         c=:gray93, lw=0, size=(560, 540), aspect_ratio=:equal,
+         c=:gray93, lw=0, size=(560, 550), aspect_ratio=:equal,
          xlims=(-1.25, 1.25), ylims=(-1.0, 1.0), xlabel=tex("x/d"),
-         ylabel=tex("y/d"), legend=:outertop, legend_columns=3, label=" V  ",
-         titlefontsize=12, title="Force on V:   stress tensor " * number(F) *
+         ylabel=tex("y/d"), legend=:outertop, legend_columns=2,
+         top_margin=3Plots.mm, titlefontsize=12, titlelocation=(0.5, 1.23),
+         title="Force on V:   stress tensor " * number(F) *
                                  "   Coulomb's law " * number(coulomb))
     contour!(xs, ys, ψ; levels=-1.95:0.1:1.95, c=:gray65, lw=1)
     plot!([x0, x0], [-1.0, 1.0]; c=:black, lw=2)
@@ -215,14 +211,34 @@ function figure(q, x0)
         outline = arrow((x0, y), (x0, y) .+ 0.45 .* T ./ longest, 0.02)
         append!(T[1] < 0 ? pull : push, outline)
     end
-    plot!(pull; seriestype=:shape, c=red, lw=0, label=" pull on V  ")
+    plot!(pull; seriestype=:shape, c=red, lw=0, label=" pull on V   ")
     plot!(push; seriestype=:shape, c=blue, lw=0, label=" push on V")
     draw_charges!(charges)
+    annotate!(1.12, 0.88, text("V", 14))
     picture(current())
 end;
 
 # ╔═╡ f29ed64d-a4f7-4c63-a7f1-f5e12b14c3f0
 figure(q, x0)
+
+# ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e8
+# Layout of this page. The space of the sliders and the figure is kept free from the
+# start, so the text does not move when they appear.
+html"""<style>
+pluto-output h1 { font-size: 1.7rem }
+pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+pluto-output h3 + ul { margin-top: 0 }
+pluto-output p:has(bond) { text-align: left }
+bond { white-space: nowrap }
+bond input { vertical-align: middle }
+bond input[type=range] { width: 130px }
+bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
+[id$="01d4"] pluto-output { min-height: 24px }
+[id$="c3f0"] pluto-output { min-height: 556px }
+[id$="c3f0"]:not(.errored, :has(img)) pluto-output::before {
+    content: "The figure appears here when the notebook has started.";
+}
+</style>"""
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1455,5 +1471,6 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═044452f9-38ab-4434-bff9-6ba2a02320d8
 # ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═5447648b-1bc8-42af-8774-36b8a41d7386
+# ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e8
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

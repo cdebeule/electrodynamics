@@ -204,13 +204,7 @@ begin
         series_annotations=[text(""), text(" " * label, size, :left)], style...)
 
     md"""
-    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, and `legend_entry!` adds a line to the legend. Click on the eye to the left to see their code. $(HTML("<style>
-    pluto-output h1 { font-size: 1.7rem }
-    pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
-    bond input { vertical-align: middle }
-    bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
-    pluto-output img { width: 470px }
-    </style>"))
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, and `legend_entry!` adds a line to the legend. Click on the eye to the left to see their code.
     """
 end
 
@@ -223,7 +217,7 @@ largest speed ``v_0/c`` $(@bind v0 Slider(0.05:0.05:0.9, 0.2)) ``\quad`` time ``
 # ╔═╡ f3b427db-ff32-45a3-8054-7c946116efd9
 function figure(t, v0)
     L = 2.5                                 # in units of the wavelength
-    N = 580                                 # number of pixels
+    N = 584                                 # number of pixels
     edges = range(-L, L, length=N+1)
     waves = heatmap(edges, edges, paint_waves(t, v0, L, N, coolwarm); yflip=false,
                     xlims=(-L, L), ylims=(-L, L), xticks=no_ticks,
@@ -248,12 +242,32 @@ function figure(t, v0)
     plot!(x, [-1 / abs(xi) for xi in x]; c=:gray, ls=:dash)
     legend_entry!(-2.42, -1.97, 2.4, tex("-E_θ"); c=:black, lw=2)
     legend_entry!(-2.42, -1.97, -2.4, tex("∝\\,1/r"); c=:gray, ls=:dash)
-    picture(plot(waves, profile; size=(470, 665),
-                 layout=grid(2, 1, heights=[0.685, 0.315])))
+    picture(plot(waves, profile; size=(470, 668),
+                 layout=grid(2, 1, heights=[0.687, 0.313])))
 end;
 
 # ╔═╡ f3b427db-ff32-45a3-8054-7c946116efd0
 figure(t, v0)
+
+# ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e8
+# Layout of this page. The space of the sliders and the figure is kept free from the
+# start, so the text does not move when they appear.
+html"""<style>
+pluto-output h1 { font-size: 1.7rem }
+pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+pluto-output h3 + ul { margin-top: 0 }
+pluto-output p:has(bond) { text-align: left }
+bond { white-space: nowrap }
+bond input { vertical-align: middle }
+bond input[type=range] { width: 130px }
+bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
+pluto-output img { width: 470px }
+[id$="7acb"] pluto-output { min-height: 49px }
+[id$="efd0"] pluto-output { min-height: 673px }
+[id$="efd0"]:not(.errored, :has(img)) pluto-output::before {
+    content: "The figure appears here when the notebook has started.";
+}
+</style>"""
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1486,5 +1500,6 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═1cee17a6-0364-46e3-b832-a1c245a2a928
 # ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═794d12db-130c-4893-9774-ec0252995760
+# ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e8
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

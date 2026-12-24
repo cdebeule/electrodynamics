@@ -178,13 +178,7 @@ begin
         series_annotations=[text(""), text(" " * label, size, :left)], style...)
 
     md"""
-    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, `paint` turns values into colors, and `legend_entry!` adds a line to the legend. Click on the eye to the left to see their code. $(HTML("<style>
-    pluto-output h1 { font-size: 1.7rem }
-    pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
-    bond input { vertical-align: middle }
-    bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
-    pluto-output img { width: 470px }
-    </style>"))
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, `paint` turns values into colors, and `legend_entry!` adds a line to the legend. Click on the eye to the left to see their code.
     """
 end
 
@@ -200,7 +194,7 @@ function figure(t, T)
 
     # The electric field only depends on the distance to the wire, so we need one
     # color for each ring with a width of half a pixel.
-    N = 580                                 # number of pixels
+    N = 558                                 # number of pixels
     h = 2L / N                              # and their size
     rings = paint([-switched(E, s, t, T) for s in h/4:h/2:1.5L], 0, 1, blues)
     centers = -L+h/2:h:L
@@ -244,6 +238,26 @@ end;
 
 # ╔═╡ 973ab7a7-0390-461a-a5d1-11dd0c25f1a0
 figure(t, T)
+
+# ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e8
+# Layout of this page. The space of the sliders and the figure is kept free from the
+# start, so the text does not move when they appear.
+html"""<style>
+pluto-output h1 { font-size: 1.7rem }
+pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+pluto-output h3 + ul { margin-top: 0 }
+pluto-output p:has(bond) { text-align: left }
+bond { white-space: nowrap }
+bond input { vertical-align: middle }
+bond input[type=range] { width: 130px }
+bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
+pluto-output img { width: 470px }
+[id$="39fd"] pluto-output { min-height: 49px }
+[id$="f1a0"] pluto-output { min-height: 665px }
+[id$="f1a0"]:not(.errored, :has(img)) pluto-output::before {
+    content: "The figure appears here when the notebook has started.";
+}
+</style>"""
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1477,5 +1491,6 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═1ca1a55d-4dac-4fb5-a369-ddfab12353de
 # ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═9b2b74f6-ed37-4aa7-a3df-5c5cf64fc65f
+# ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e8
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

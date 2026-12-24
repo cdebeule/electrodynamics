@@ -84,7 +84,6 @@ begin
         HTML("""
         <div class="menu">
         <style>
-            pluto-output p { text-align: justify; hyphens: auto }
             .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
             .menu a { display: flex; gap: 12px; padding: 8px; border: 1px solid #8886; border-radius: 8px;
                       color: inherit; font: 13px/1.35 system-ui, sans-serif; text-decoration: none }
@@ -107,6 +106,17 @@ end
 # ╔═╡ 0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e02
 menu(demonstrations)
 
+# ╔═╡ 0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e07
+# Layout of this page. The space of the menu is kept free from the start, so the
+# text does not move when it appears.
+html"""<style>
+pluto-output p { text-align: justify; hyphens: auto }
+[id$="2e02"] pluto-output { min-height: 619px }
+[id$="2e02"]:not(.errored, :has(a)) pluto-output::before {
+    content: "The menu appears here when the notebook has started.";
+}
+</style>"""
+
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
@@ -128,5 +138,6 @@ project_hash = "71853c6197a6a7f222db0f1978c7cb232b87c5ee"
 # ╟─0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e02
 # ╟─0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e03
 # ╟─0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e06
+# ╟─0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e07
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002
