@@ -86,16 +86,16 @@ radiation(v, a, sinθ, cosθ) = a * sinθ / (1 - v * cosθ)^3;
 
 # ╔═╡ c885557e-302d-4811-926a-851dfa6c4a05
 # Colors of N by N pixels for the radiation field. We go along the circles of
-# light in steps of half a pixel, and each pixel gets the average color of the
-# points in it. Where the field is strong, the circles lie close together, so the
-# picture stays sharp close to the speed of light.
+# light in steps smaller than a pixel, and each pixel gets the average color of
+# the points in it. Where the field is strong, the circles lie close together, so
+# the picture stays sharp close to the speed of light.
 function paint_waves(t, v0, L, N, colors)
     h = 2L / N                                      # size of a pixel
     total = fill(zero(colors[1]), N, N ÷ 2)         # only for x > 0
     weight = zeros(Float32, N, N ÷ 2)
-    for R in h/4:h/2:1.5L
+    for R in h/4:0.7h/(1+v0):1.5L
         (; w, v, a) = charge(t - R, v0)
-        steps = ceil(Int, 2.2π * R / h)
+        steps = ceil(Int, 1.6π * R / h)
         direction, turn = cispi(0.5 / steps), cispi(1 / steps)
         for _ in 1:steps
             cosθ, sinθ = reim(direction)
@@ -119,9 +119,10 @@ end;
 # Field line at an angle α (in degrees) in the rest frame of the charge.
 function field_line(α, t, v0, L)
     line = [(NaN, NaN)]                             # NaN separates the lines
-    for R in 0:0.004:L
+    sinα, cosα = sincosd(α)
+    for R in 0:0.015-0.012v0:L                      # finer for a faster charge
         (; w, v) = charge(t - R, v0)
-        sinθ, cosθ = (sqrt(1 - v^2) * sind(α), cosd(α) + v) ./ (1 + v * cosd(α))
+        sinθ, cosθ = (sqrt(1 - v^2) * sinα, cosα + v) ./ (1 + v * cosα)
         point = (R * sinθ, w + R * cosθ)
         hypot((point .- line[end])...) < 0.015 || push!(line, point)
     end
@@ -130,67 +131,76 @@ end;
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
 begin
+    # Input on the page: its HTML, its value at the start, and what `value` makes of
+    # the number or text that the browser sends.
+    struct Input
+        html
+        default
+        value
+    end
+    Bonds.initial_value(i::Input) = i.default
+    Bonds.transform_value(i::Input, x) = i.value(x)
+    Base.show(io::IO, ::MIME{Symbol("text/html")}, i::Input) = print(io, i.html)
+
     # Slider through a list of values, with the value next to it.
     # With `play`, a button runs through them in that many seconds.
-    struct Slider
-        values
-        default
-        play
-    end
-    Slider(values, default; play=0) = Slider(values, default, play)
-    Bonds.initial_value(s::Slider) = s.default
-    Bonds.transform_value(s::Slider, k) = s.values[k]
-    Base.show(io::IO, ::MIME{Symbol("text/html")}, s::Slider) = print(io, """
+    Slider(values, default; play=0) = Input("""
     <span>
-    <input type="range" min="1" max="$(length(s.values))" value="$(findfirst(==(s.default), s.values))">
+    <input type="range" min="1" max="$(length(values))" value="$(findfirst(==(default), values))">
     <output></output>
-    $(s.play > 0 ? "<button>play</button>" : "")
+    <button $(play > 0 ? "" : "hidden")>play</button>
     <script>
     const span = currentScript.parentElement, [input, output, button] = span.children
-    const values = $(string.(s.values)), show = () => output.value = values[input.value - 1]
+    const values = $(string.(values)), show = () => output.value = values[input.value - 1]
     Object.defineProperty(span, "value", {get: () => input.valueAsNumber, set: k => { input.value = k; show() }})
     input.oninput = show
     show()
 
-    let start = null                // when the loop started, or null when paused
-    const loop = now => {
-        if (start === null) return
-        const k = Math.round(1 + (now - start) / $(1000s.play) % 1 * (input.max - 1))
-        if (k != input.value) { input.value = k; input.dispatchEvent(new Event("input", {bubbles: true})) }
-        requestAnimationFrame(loop)
-    }
-    const toggle = () => {
-        start = start === null ? performance.now() - (input.value - 1) / (input.max - 1) * $(1000s.play) : null
-        button.textContent = start === null ? "play" : "pause"
-        requestAnimationFrame(loop)
-    }
-    if (button.matches("button")) button.onclick = toggle
-    input.onpointerdown = () => { if (start !== null) toggle() }
-    invalidation.then(() => start = null)
-    </script>
-    </span>""")
+    // Julia compiles something at the first move, so we make one when the notebook is ready
+    const move = () => input.dispatchEvent(new Event("input", {bubbles: true}))
+    const busy = () => document.querySelector("pluto-cell.queued, pluto-cell.running")
+    const first = setInterval(() => { if (!busy()) { clearInterval(first); move() } }, 500)
 
-    # Picture of a plot, in a form that reaches the browser quickly.
+    let timer
+    const next = () => { input.value = input.value % input.max + 1; move() }
+    button.onclick = () => {
+        timer = timer ? clearInterval(timer) : setInterval(next, 1000 * $play / input.max)
+        button.textContent = timer ? "pause" : "play"
+    }
+    input.onpointerdown = () => { if (timer) button.click() }
+    invalidation.then(() => clearInterval(timer))
+    </script>
+    </span>""", default, k -> values[k])
+
     struct Picture
         data
     end
     Base.show(io::IO, ::MIME{Symbol("image/jpeg")}, p::Picture) = write(io, p.data)
 
-    function picture(plot)
-        file = touch(tempname() * ".jpg")
-        Plots.prepare_output(plot)
-        Plots.GR.emergencyclosegks()
-        withenv("GKSwstype" => "jpg", "GKS_FILEPATH" => file, "GKS_ENCODING" => "utf8") do
-            Plots.gr_display(plot, 1.5)
+    # Picture of a figure, in a form that reaches the browser quickly. We keep the
+    # pictures, so the second round of an animation is smoother.
+    pictures, file = Dict(), touch(tempname() * ".jpg")
+    function picture(figure, values...)
+        length(pictures) > 400 && empty!(pictures)
+        get!(pictures, (figure, values)) do
+            plot = figure(values...)
+            Plots.prepare_output(plot)
+            Plots.GR.emergencyclosegks()
+            withenv(() -> Plots.gr_display(plot, 1.5), "GKSwstype" => "jpg",
+                    "GKS_FILEPATH" => file, "GKS_ENCODING" => "utf8")
+            Plots.GR.emergencyclosegks()
+            Picture(read(file))
         end
-        Plots.GR.emergencyclosegks()
-        data = read(file)
-        rm(file)
-        Picture(data)
     end
 
     # Formula in the labels of a plot.
     tex(formula) = "\$" * formula * "\$"
+
+    # Plot of a matrix of colors, from -L to L along both axes.
+    function image(colors, L; options...)
+        edges = range(-L, L, length=size(colors, 1) + 1)
+        heatmap(edges, edges, colors; yflip=false, xlims=(-L, L), ylims=(-L, L), options...)
+    end
 
     # Color scale between two numbers, to use in a text.
     function color_scale(low, high, colors)
@@ -204,7 +214,7 @@ begin
         series_annotations=[text(""), text(" " * label, size, :left)], style...)
 
     md"""
-    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, and `legend_entry!` adds a line to the legend. Click on the eye to the left to see their code.
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a figure quickly enough to follow the sliders, `tex` writes a formula in a plot, `image` shows a matrix of colors in a plot, `color_scale` shows which color stands for which value, and `legend_entry!` adds a line to the legend. Click on the eye to the left to see their code.
     """
 end
 
@@ -218,55 +228,51 @@ largest speed ``v_0/c`` $(@bind v0 Slider(0.05:0.05:0.9, 0.2)) ``\quad`` time ``
 function figure(t, v0)
     L = 2.5                                 # in units of the wavelength
     N = 584                                 # number of pixels
-    edges = range(-L, L, length=N+1)
-    waves = heatmap(edges, edges, paint_waves(t, v0, L, N, coolwarm); yflip=false,
-                    xlims=(-L, L), ylims=(-L, L), xticks=no_ticks,
-                    ylabel=tex("z/λ"))
+    waves = image(paint_waves(t, v0, L, N, coolwarm), L; xticks=no_ticks,
+                  ylabel=tex("z/λ"))
     lines = [field_line(α, t, v0, 1.6L) for α in 11.25:22.5:360]
     plot!(reduce(vcat, lines); c=:black, lw=1)
     scatter!([0.0], [charge(t, v0).w]; c=:black, markersize=6)
 
-    # radiation field on the x axis
+    # radiation field on the x axis, to the right and to the left of the charge
     x, E = Float64[], Float64[]
-    for R in 0.2:0.01:1.1L
+    for R in 0.01:0.01:1.1L
         (; w, v, a) = charge(t - R, v0)
+        R > abs(w) || continue              # this circle does not reach the x axis
         cosθ = -w / R
         sinθ = sqrt(1 - cosθ^2)
         push!(x, R * sinθ)
         push!(E, radiation(v, a, sinθ, cosθ) / R)
     end
-    x, E = [-reverse(x); NaN; x], [reverse(E); NaN; E]      # the same at -x
-    profile = plot(x, -E; c=:black, lw=2, xlims=(-L, L), ylims=(-3.0, 3.0),
-                   xlabel=tex("x/λ"))
-    plot!(x, [1 / abs(xi) for xi in x]; c=:gray, ls=:dash)
-    plot!(x, [-1 / abs(xi) for xi in x]; c=:gray, ls=:dash)
+    profile = plot([x -x], [-E -E]; c=:black, lw=2, xlims=(-L, L),
+                   ylims=(-3.0, 3.0), xlabel=tex("x/λ"))
+    envelope = 1 ./ x
+    plot!([x -x x -x], [envelope envelope -envelope -envelope]; c=:gray, ls=:dash)
     legend_entry!(-2.42, -1.97, 2.4, tex("-E_θ"); c=:black, lw=2)
     legend_entry!(-2.42, -1.97, -2.4, tex("∝\\,1/r"); c=:gray, ls=:dash)
-    picture(plot(waves, profile; size=(470, 668),
-                 layout=grid(2, 1, heights=[0.687, 0.313])))
+    plot(waves, profile; size=(470, 668), layout=grid(2, 1, heights=[0.687, 0.313]))
 end;
 
 # ╔═╡ f3b427db-ff32-45a3-8054-7c946116efd0
-figure(t, v0)
+picture(figure, t, v0)
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e8
 # Layout of this page. The space of the sliders and the figure is kept free from the
 # start, so the text does not move when they appear.
 html"""<style>
 pluto-output h1 { font-size: 1.7rem }
-pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+pluto-output :is(p, li) { text-align: justify; hyphens: auto }
 pluto-output h3 + ul { margin-top: 0 }
 pluto-output p:has(bond) { text-align: left }
+pluto-output img { width: 470px }
 bond { white-space: nowrap }
 bond input { vertical-align: middle }
 bond input[type=range] { width: 130px }
 bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
-pluto-output img { width: 470px }
 [id$="7acb"] pluto-output { min-height: 49px }
 [id$="efd0"] pluto-output { min-height: 673px }
 [id$="efd0"]:not(.errored, :has(img)) pluto-output::before {
-    content: "The figure appears here when the notebook has started.";
-}
+    content: "The figure appears here when the notebook has started." }
 </style>"""
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001

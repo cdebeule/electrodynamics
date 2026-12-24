@@ -95,71 +95,69 @@ along_z(z, (; k1z, k2z, r)) =
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
 begin
+    # Input on the page: its HTML, its value at the start, and what `value` makes of
+    # the number or text that the browser sends.
+    struct Input
+        html
+        default
+        value
+    end
+    Bonds.initial_value(i::Input) = i.default
+    Bonds.transform_value(i::Input, x) = i.value(x)
+    Base.show(io::IO, ::MIME{Symbol("text/html")}, i::Input) = print(io, i.html)
+
+    Choice(values) =
+        Input("<select><option>$(join(values, "<option>"))</select>", values[1], identity)
+
     # Slider through a list of values, with the value next to it.
     # With `play`, a button runs through them in that many seconds.
-    struct Slider
-        values
-        default
-        play
-    end
-    Slider(values, default; play=0) = Slider(values, default, play)
-    Bonds.initial_value(s::Slider) = s.default
-    Bonds.transform_value(s::Slider, k) = s.values[k]
-    Base.show(io::IO, ::MIME{Symbol("text/html")}, s::Slider) = print(io, """
+    Slider(values, default; play=0) = Input("""
     <span>
-    <input type="range" min="1" max="$(length(s.values))" value="$(findfirst(==(s.default), s.values))">
+    <input type="range" min="1" max="$(length(values))" value="$(findfirst(==(default), values))">
     <output></output>
-    $(s.play > 0 ? "<button>play</button>" : "")
+    <button $(play > 0 ? "" : "hidden")>play</button>
     <script>
     const span = currentScript.parentElement, [input, output, button] = span.children
-    const values = $(string.(s.values)), show = () => output.value = values[input.value - 1]
+    const values = $(string.(values)), show = () => output.value = values[input.value - 1]
     Object.defineProperty(span, "value", {get: () => input.valueAsNumber, set: k => { input.value = k; show() }})
     input.oninput = show
     show()
 
-    let start = null                // when the loop started, or null when paused
-    const loop = now => {
-        if (start === null) return
-        const k = Math.round(1 + (now - start) / $(1000s.play) % 1 * (input.max - 1))
-        if (k != input.value) { input.value = k; input.dispatchEvent(new Event("input", {bubbles: true})) }
-        requestAnimationFrame(loop)
+    // Julia compiles something at the first move, so we make one when the notebook is ready
+    const move = () => input.dispatchEvent(new Event("input", {bubbles: true}))
+    const busy = () => document.querySelector("pluto-cell.queued, pluto-cell.running")
+    const first = setInterval(() => { if (!busy()) { clearInterval(first); move() } }, 500)
+
+    let timer
+    const next = () => { input.value = input.value % input.max + 1; move() }
+    button.onclick = () => {
+        timer = timer ? clearInterval(timer) : setInterval(next, 1000 * $play / input.max)
+        button.textContent = timer ? "pause" : "play"
     }
-    const toggle = () => {
-        start = start === null ? performance.now() - (input.value - 1) / (input.max - 1) * $(1000s.play) : null
-        button.textContent = start === null ? "play" : "pause"
-        requestAnimationFrame(loop)
-    }
-    if (button.matches("button")) button.onclick = toggle
-    input.onpointerdown = () => { if (start !== null) toggle() }
-    invalidation.then(() => start = null)
+    input.onpointerdown = () => { if (timer) button.click() }
+    invalidation.then(() => clearInterval(timer))
     </script>
-    </span>""")
+    </span>""", default, k -> values[k])
 
-    # Menu with a few choices.
-    struct Choice
-        values
-    end
-    Bonds.initial_value(c::Choice) = first(c.values)
-    Base.show(io::IO, ::MIME{Symbol("text/html")}, c::Choice) =
-        print(io, "<select><option>", join(c.values, "<option>"), "</select>")
-
-    # Picture of a plot, in a form that reaches the browser quickly.
     struct Picture
         data
     end
     Base.show(io::IO, ::MIME{Symbol("image/jpeg")}, p::Picture) = write(io, p.data)
 
-    function picture(plot)
-        file = touch(tempname() * ".jpg")
-        Plots.prepare_output(plot)
-        Plots.GR.emergencyclosegks()
-        withenv("GKSwstype" => "jpg", "GKS_FILEPATH" => file, "GKS_ENCODING" => "utf8") do
-            Plots.gr_display(plot, 1.5)
+    # Picture of a figure, in a form that reaches the browser quickly. We keep the
+    # pictures, so the second round of an animation is smoother.
+    pictures, file = Dict(), touch(tempname() * ".jpg")
+    function picture(figure, values...)
+        length(pictures) > 400 && empty!(pictures)
+        get!(pictures, (figure, values)) do
+            plot = figure(values...)
+            Plots.prepare_output(plot)
+            Plots.GR.emergencyclosegks()
+            withenv(() -> Plots.gr_display(plot, 1.5), "GKSwstype" => "jpg",
+                    "GKS_FILEPATH" => file, "GKS_ENCODING" => "utf8")
+            Plots.GR.emergencyclosegks()
+            Picture(read(file))
         end
-        Plots.GR.emergencyclosegks()
-        data = read(file)
-        rm(file)
-        Picture(data)
     end
 
     # Formula in the labels of a plot.
@@ -168,6 +166,12 @@ begin
     # Color for every value in `F`: the first color at `low`, and the last at `high`.
     paint(F, low, high, colors) =
         [colors[round(Int, 1 + 255 * clamp((f - low) / (high - low), 0, 1))] for f in F]
+
+    # Plot of a matrix of colors, from -L to L along both axes.
+    function image(colors, L; options...)
+        edges = range(-L, L, length=size(colors, 1) + 1)
+        heatmap(edges, edges, colors; yflip=false, xlims=(-L, L), ylims=(-L, L), options...)
+    end
 
     # Color scale between two numbers, to use in a text.
     function color_scale(low, high, colors)
@@ -192,7 +196,7 @@ begin
     end
 
     md"""
-    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, `paint` turns values into colors, `legend_entry!` adds a line to the legend, and `arrow` gives the outline of an arrow. Click on the eye to the left to see their code.
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a figure quickly enough to follow the sliders, `tex` writes a formula in a plot, `paint` turns values into colors, `image` shows a matrix of colors in a plot, `color_scale` shows which color stands for which value, `legend_entry!` adds a line to the legend, and `arrow` gives the outline of an arrow. Click on the eye to the left to see their code.
     """
 end
 
@@ -207,7 +211,6 @@ polarization $(@bind polarization Choice(["s", "p"])) ``\quad`` time ``\omega t 
 function figure(θ, n1, n2, polarization, t)
     L = 3.0
     N = 584                                 # number of pixels
-    edges = range(-L, L, length=N+1)
     centers = range(-L + L/N, L - L/N, length=N)
 
     # field, as a product of a function of x and a function of z
@@ -215,9 +218,9 @@ function figure(θ, n1, n2, polarization, t)
     (; kx, k1z, k2z, r) = wave
     along_x = [cispi(2kx * x - 2t) for x in centers]
     F = [real(a * b) for a in along_x, b in [along_z(z, wave) for z in centers]]
-    waves = heatmap(edges, edges, paint(F, -2, 2, coolwarm); yflip=false,
-                    xlims=(-L, L), ylims=(-L, L), xlabel=tex("z/λ_0"),
-                    ylabel=tex("x/λ_0"), top_margin=7Plots.mm, bottom_margin=-3Plots.mm)
+    waves = image(paint(F, -2, 2, coolwarm), L; xlabel=tex("z/λ_0"),
+                  ylabel=tex("x/λ_0"), top_margin=7Plots.mm,
+                  bottom_margin=-3Plots.mm)
     plot!([0.0, 0.0], [-L, L]; c=:black)
     annotate!([-L/2, L/2], 1.09L, [tex("n_1 = $n1"), tex("n_2 = $n2")])
 
@@ -240,31 +243,29 @@ function figure(θ, n1, n2, polarization, t)
     legend_entry!(2.0, 12.0, 0.9, tex("R_s"); c=orange, lw=2)
     legend_entry!(2.0, 12.0, 0.7, tex("R_p"); c=blue, lw=2, ls=:dash)
     scatter!([θ], [R]; c=polarization == "s" ? orange : blue, markersize=6)
-    picture(plot(waves, curves; size=(470, 718),
-                 layout=grid(2, 1, heights=[0.713, 0.287])))
+    plot(waves, curves; size=(470, 718), layout=grid(2, 1, heights=[0.713, 0.287]))
 end;
 
 # ╔═╡ 2f8d6881-2d9f-4b8e-a31c-719be1b540e0
-figure(θ, n1, n2, polarization, t)
+picture(figure, θ, n1, n2, polarization, t)
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e8
 # Layout of this page. The space of the sliders and the figure is kept free from the
 # start, so the text does not move when they appear.
 html"""<style>
 pluto-output h1 { font-size: 1.7rem }
-pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+pluto-output :is(p, li) { text-align: justify; hyphens: auto }
 pluto-output h3 + ul { margin-top: 0 }
 pluto-output p:has(bond) { text-align: left }
+pluto-output img { width: 470px }
 bond { white-space: nowrap }
 bond input { vertical-align: middle }
 bond input[type=range] { width: 130px }
 bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
-pluto-output img { width: 470px }
 [id$="67aa"] pluto-output { min-height: 74px }
 [id$="40e0"] pluto-output { min-height: 723px }
 [id$="40e0"]:not(.errored, :has(img)) pluto-output::before {
-    content: "The figure appears here when the notebook has started.";
-}
+    content: "The figure appears here when the notebook has started." }
 </style>"""
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001

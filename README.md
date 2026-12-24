@@ -70,3 +70,7 @@ Every notebook starts with an interactive figure. Below it, you find what the fi
   https://raw.githubusercontent.com/cdebeule/electrodynamics/main/pluto/two-charges-field.jl
 
   Pluto first shows it without running it. Click on "Run notebook code" at the top to start it.
+
+## Adding a demonstration
+
+Save a Pluto notebook in the folder `pluto`, with a title, a description, and a chapter in its first lines, as in the other notebooks. The menu then lists it by itself, together with the picture of the same name in the folder `figures`. The text of the menu is in `menu.html`.

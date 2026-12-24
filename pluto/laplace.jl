@@ -125,6 +125,30 @@ end;
 
 # ╔═╡ b14cb25e-801b-4256-9875-ccb47e438650
 begin
+    # Conductor at voltage v along a path, filled or not.
+    struct Conductor
+        v::Float64
+        path::Vector{Tuple{Float64,Float64}}
+        filled::Bool
+    end
+
+    # The path of a line or freehand stroke follows its points. A rectangle has two
+    # opposite corners as its points, and a circle has its center and a point on it.
+    function Conductor(v, points, shape, filled)
+        path = Tuple{Float64,Float64}[(x, y) for (x, y) in points]
+        path[end] = path[end] .+ (0.001, 0)     # so that a single click has a length
+        (x1, y1), (x2, y2) = first(path), last(path)
+        if shape == "rectangle"
+            path = [(x1, y1), (x2, y1), (x2, y2), (x1, y2), (x1, y1)]
+        elseif shape == "circle"
+            r = hypot(x2 - x1, y2 - y1)
+            path = [(x1 + r * cospi(k / 36), y1 + r * sinpi(k / 36)) for k in 0:72]
+        elseif filled
+            push!(path, path[1])
+        end
+        Conductor(v, path, filled)
+    end
+
     # Put the conductors on the grid. Returns their voltages V and a matrix that
     # marks their points, with rows along y and columns along x. A point belongs to
     # a conductor if it lies on the stroke or inside a filled shape.
@@ -132,10 +156,10 @@ begin
         n = length(xs)
         r = max(0.06, 0.75step(xs))             # half width, enough to leave no gaps
         V, fixed = zeros(Float32, n, n), fill(false, n, n)
-        for (; v, filled, points) in conductors
-            mask = filled ? inside(points, xs) : fill(false, n, n)
-            for k in 2:length(points)
-                p, q = points[k-1], points[k]
+        for (; v, path, filled) in conductors
+            mask = filled ? inside(path, xs) : fill(false, n, n)
+            for k in 2:length(path)
+                p, q = path[k-1], path[k]
                 for j in between(xs, p[1], q[1], r), i in between(xs, p[2], q[2], r)
                     mask[i, j] |= near(xs[j], xs[i], p, q, r)
                 end
@@ -160,10 +184,10 @@ begin
 
     # Grid points inside a closed path. Along a row, each crossing of the path goes
     # in or out.
-    function inside(points, xs)
+    function inside(path, xs)
         mask = fill(false, length(xs), length(xs))
-        for k in 2:length(points), (i, y) in enumerate(xs)
-            (x1, y1), (x2, y2) = points[k-1], points[k]
+        for k in 2:length(path), (i, y) in enumerate(xs)
+            (x1, y1), (x2, y2) = path[k-1], path[k]
             (y1 ≤ y) == (y2 ≤ y) && continue
             x = x1 + (y - y1) * (x2 - x1) / (y2 - y1)       # where it crosses the row
             for j in eachindex(xs)
@@ -171,24 +195,6 @@ begin
             end
         end
         mask
-    end
-
-    # Conductor at voltage v along a path. A line or freehand stroke follows the
-    # points. A rectangle has them as opposite corners, and a circle as its center
-    # and a point on it.
-    function conductor(v, points, shape, filled)
-        path = copy(points)
-        path[end] = path[end] .+ (0.001, 0)     # so that a single click has a length
-        (x1, y1), (x2, y2) = first(path), last(path)
-        if shape == "rectangle"
-            path = [(x1, y1), (x2, y1), (x2, y2), (x1, y2), (x1, y1)]
-        elseif shape == "circle"
-            r = hypot(x2 - x1, y2 - y1)
-            path = [(x1 + r * cospi(k / 36), y1 + r * sinpi(k / 36)) for k in 0:72]
-        elseif filled
-            push!(path, path[1])
-        end
-        (v=v, filled=filled, points=path)
     end
 
     md"""
@@ -397,7 +403,7 @@ begin
             end
             lines = field_lines(xs, V, solid, 3ΔV)
         end
-        conductors = [(points=c.points, filled=c.filled, color=color(c.v / vmax))
+        conductors = [(path=c.path, filled=c.filled, color=color(c.v / vmax))
                       for c in pad.conductors]
         data = (; V=vec(V), image, curves, lines, conductors)
         Potential(data, round(vmax, sigdigits=3))
@@ -432,11 +438,12 @@ begin
     end
 
     Bonds.initial_value(p::DrawPad) =
-        (open=false, lines=false, conductors=[conductor(s...) for s in p.examples[1][2]])
+        (open=false, lines=false, conductors=[Conductor(s...) for s in p.examples[1][2]])
 
-    Bonds.transform_value(::DrawPad, value) = (open=value["open"], lines=value["lines"], conductors=[
-        conductor(Float64(s["v"]), [(Float64(x), Float64(y)) for (x, y) in s["points"]],
-                  s["shape"], s["filled"]) for s in value["strokes"]])
+    Bonds.transform_value(::DrawPad, value) =
+        (open=value["open"], lines=value["lines"],
+         conductors=Conductor[Conductor(s["v"], s["points"], s["shape"], s["filled"])
+                              for s in value["strokes"]])
 
     # A stroke in the language of the browser
     script((v, points, shape, filled)) = """{v: $v, shape: "$shape", filled: $filled, points: [""" *
@@ -505,9 +512,9 @@ begin
         for (let a = -L; a <= L; a += 0.5) draw([a, -L, a, L, NaN, NaN, -L, a, L, a], 0.01, "#0001")
         data.curves.forEach((points, k) => draw(points, 0.014, "rgb(0 0 0 / " + 0.6 * 2 ** (-k / 10) + ")"))
         draw(data.lines, 0.025, "white")
-        for (const {points, filled, color} of data.conductors) {
-            draw(points.flat(), 0.15, "#000a", "round")
-            draw(points.flat(), 0.12, "rgb(" + color + ")", "round")
+        for (const {path, filled, color} of data.conductors) {
+            draw(path.flat(), 0.15, "#000a", "round")
+            draw(path.flat(), 0.12, "rgb(" + color + ")", "round")
             if (filled) ctx.fill()
         }
     }
@@ -546,6 +553,10 @@ begin
     example.onchange = () => { strokes = [...examples[example.selectedIndex - 1]]; example.selectedIndex = 0; send() }
     edge.onchange = lines.onchange = send
     pad.value = {open: false, lines: false, strokes}
+
+    // Julia compiles something at the first stroke, so we send the example again when the notebook is ready
+    const busy = () => document.querySelector("pluto-cell.queued, pluto-cell.running")
+    const first = setInterval(() => { if (!busy()) { clearInterval(first); send() } }, 500)
     </script>
     </div>
     """)
@@ -557,7 +568,7 @@ end
 
 # ╔═╡ b481f7a6-7d5c-4909-a22b-f10b44973690
 begin
-    stroke(v, points; shape="line", filled=false) = (Float64(v), points, shape, filled)
+    stroke(v, points; shape="line", filled=false) = (v, points, shape, filled)
 
     examples = [
         "NCKU" => [
@@ -606,12 +617,11 @@ show_potential(V, range(-L, L, length=n), pad)
 # text does not move when it appears.
 html"""<style>
 pluto-output h1 { font-size: 1.7rem }
-pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+pluto-output :is(p, li) { text-align: justify; hyphens: auto }
 pluto-output h3 + ul { margin-top: 0 }
 [id$="13e9"] pluto-output { min-height: 664px }
 [id$="13e9"]:not(.errored, :has(canvas)) pluto-output::before {
-    content: "The drawing pad appears here when the notebook has started.";
-}
+    content: "The drawing pad appears here when the notebook has started." }
 </style>"""
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001

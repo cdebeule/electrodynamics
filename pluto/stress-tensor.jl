@@ -108,44 +108,43 @@ end;
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
 begin
-    # Slider through a list of values, with the value next to it.
-    struct Slider
-        values
+    # Input on the page: its HTML, its value at the start, and what `value` makes of
+    # the number or text that the browser sends.
+    struct Input
+        html
         default
+        value
     end
-    Bonds.initial_value(s::Slider) = s.default
-    Bonds.transform_value(s::Slider, k) = s.values[k]
-    Base.show(io::IO, ::MIME{Symbol("text/html")}, s::Slider) = print(io, """
+    Bonds.initial_value(i::Input) = i.default
+    Bonds.transform_value(i::Input, x) = i.value(x)
+    Base.show(io::IO, ::MIME{Symbol("text/html")}, i::Input) = print(io, i.html)
+
+    # Slider through a list of values, with the value next to it.
+    Slider(values, default) = Input("""
     <span>
-    <input type="range" min="1" max="$(length(s.values))" value="$(findfirst(==(s.default), s.values))">
+    <input type="range" min="1" max="$(length(values))" value="$(findfirst(==(default), values))">
     <output></output>
     <script>
     const span = currentScript.parentElement, [input, output] = span.children
-    const values = $(string.(s.values)), show = () => output.value = values[input.value - 1]
+    const values = $(string.(values)), show = () => output.value = values[input.value - 1]
     Object.defineProperty(span, "value", {get: () => input.valueAsNumber, set: k => { input.value = k; show() }})
     input.oninput = show
     show()
-    </script>
-    </span>""")
 
-    # Picture of a plot, in a form that reaches the browser quickly.
+    // Julia compiles something at the first move, so we make one when the notebook is ready
+    const move = () => input.dispatchEvent(new Event("input", {bubbles: true}))
+    const busy = () => document.querySelector("pluto-cell.queued, pluto-cell.running")
+    const first = setInterval(() => { if (!busy()) { clearInterval(first); move() } }, 500)
+    </script>
+    </span>""", default, k -> values[k])
+
     struct Picture
         data
     end
     Base.show(io::IO, ::MIME{Symbol("image/svg+xml")}, p::Picture) = write(io, p.data)
 
-    function picture(plot)
-        file = touch(tempname() * ".svg")
-        Plots.prepare_output(plot)
-        Plots.GR.emergencyclosegks()
-        withenv("GKSwstype" => "svg", "GKS_FILEPATH" => file, "GKS_ENCODING" => "utf8") do
-            Plots.gr_display(plot, 1)
-        end
-        Plots.GR.emergencyclosegks()
-        data = read(file)
-        rm(file)
-        Picture(data)
-    end
+    # Picture of a figure, in a form that reaches the browser quickly.
+    picture(figure, values...) = Picture(repr("image/svg+xml", figure(values...)))
 
     # Formula in the labels of a plot.
     tex(formula) = "\$" * formula * "\$"
@@ -172,7 +171,7 @@ begin
     end
 
     md"""
-    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, `draw_charges!` marks the charges, and `arrow` gives the outline of an arrow. Click on the eye to the left to see their code.
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a figure quickly enough to follow the sliders, `tex` writes a formula in a plot, `draw_charges!` marks the charges, and `arrow` gives the outline of an arrow. Click on the eye to the left to see their code.
     """
 end
 
@@ -215,18 +214,17 @@ function figure(q, x0)
     plot!(push; seriestype=:shape, c=blue, lw=0, label=" push on V")
     draw_charges!(charges)
     annotate!(1.12, 0.88, text("V", 14))
-    picture(current())
 end;
 
 # ╔═╡ f29ed64d-a4f7-4c63-a7f1-f5e12b14c3f0
-figure(q, x0)
+picture(figure, q, x0)
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e8
 # Layout of this page. The space of the sliders and the figure is kept free from the
 # start, so the text does not move when they appear.
 html"""<style>
 pluto-output h1 { font-size: 1.7rem }
-pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+pluto-output :is(p, li) { text-align: justify; hyphens: auto }
 pluto-output h3 + ul { margin-top: 0 }
 pluto-output p:has(bond) { text-align: left }
 bond { white-space: nowrap }
@@ -236,8 +234,7 @@ bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
 [id$="01d4"] pluto-output { min-height: 24px }
 [id$="c3f0"] pluto-output { min-height: 556px }
 [id$="c3f0"]:not(.errored, :has(img)) pluto-output::before {
-    content: "The figure appears here when the notebook has started.";
-}
+    content: "The figure appears here when the notebook has started." }
 </style>"""
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
