@@ -135,12 +135,7 @@ begin
     end
 
     md"""
-    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, and `draw_charges!` marks the charges. Click on the eye to the left to see their code. $(HTML("<style>
-    pluto-output h1 { font-size: 1.7rem }
-    pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
-    bond input { vertical-align: middle }
-    bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
-    </style>"))
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, and `draw_charges!` marks the charges. Click on the eye to the left to see their code.
     """
 end
 
@@ -173,6 +168,25 @@ end;
 
 # ╔═╡ c6567aa1-a53e-4cde-849e-bf066802c0a0
 figure(q1, x1, q2, x2, nl)
+
+# ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e8
+# Layout of this page. The space of the sliders and the figure is kept free from the
+# start, so the text does not move when they appear.
+html"""<style>
+pluto-output h1 { font-size: 1.7rem }
+pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+pluto-output h3 + ul { margin-top: 0 }
+pluto-output p:has(bond) { text-align: left }
+bond { white-space: nowrap }
+bond input { vertical-align: middle }
+bond input[type=range] { width: 130px }
+bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
+[id$="445f"] pluto-output { min-height: 76px }
+[id$="c0a0"] pluto-output { min-height: 586px }
+[id$="c0a0"]:not(.errored, :has(img)) pluto-output::before {
+    content: "The figure appears here when the notebook has started.";
+}
+</style>"""
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1403,5 +1417,6 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═24b96da1-317f-47ff-9158-4614d18668af
 # ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═bf739f8c-4576-40c0-81b3-f48dbfa3e8ea
+# ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e8
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

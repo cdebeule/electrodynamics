@@ -445,8 +445,6 @@ begin
     Base.show(io::IO, ::MIME{Symbol("text/html")}, p::DrawPad) = print(io, """
     <div class="drawpad">
     <style>
-        pluto-output h1 { font-size: 1.7rem }
-        pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
         .drawpad { width: 604px; font: 13px system-ui, sans-serif }
         .drawpad div { display: flex; gap: 8px; align-items: center; margin: 4px 0; white-space: nowrap }
         .drawpad label { display: flex; gap: 4px; align-items: center }
@@ -603,6 +601,19 @@ V = solve(pad.conductors, range(-L, L, length=n), pad.open);
 # ╔═╡ 79176171-a27e-4082-8029-4a7abc0b16eb
 show_potential(V, range(-L, L, length=n), pad)
 
+# ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e8
+# Layout of this page. The space of the drawing pad is kept free from the start, so the
+# text does not move when it appears.
+html"""<style>
+pluto-output h1 { font-size: 1.7rem }
+pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
+pluto-output h3 + ul { margin-top: 0 }
+[id$="13e9"] pluto-output { min-height: 664px }
+[id$="13e9"]:not(.errored, :has(canvas)) pluto-output::before {
+    content: "The drawing pad appears here when the notebook has started.";
+}
+</style>"""
+
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
@@ -651,5 +662,6 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╟─29c6ccbc-efda-4925-8cf2-b8d85e80c7f8
 # ╟─b481f7a6-7d5c-4909-a22b-f10b44973690
 # ╠═378b5d23-5fb6-4bf8-be1d-a29aabdf4d61
+# ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e8
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002
