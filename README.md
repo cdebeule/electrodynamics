@@ -2,36 +2,55 @@
 
 Educational materials for a graduate-level electrodynamics course, including interactive Julia Pluto notebooks.
 
-## Getting Started with Julia and Pluto
+![Electric potential of conductors that spell NCKU](figures/ncku.png)
+
+*Electric potential of conductors with voltages ±1 that spell NCKU, together with the equipotentials. Drawn with [laplace.jl](pluto/laplace.jl).*
 
 In this course, we will visualize and interactively explore electrodynamics concepts using [Julia](https://julialang.org), a fast modern programming language well suited for scientific computing, together with [Pluto](https://plutojl.org), a reactive notebook environment for Julia.
 
-The steps below are reproduced from the [Pluto install guide](https://plutojl.org/#install).
+## Getting started
 
-1. **Install Julia.** Download and install from the official site: https://julialang.org.
+1. **Install Julia.** Follow the instructions for your computer on https://julialang.org/downloads.
 
-2. **Install Pluto.** Open the Julia REPL (Read-Eval-Print Loop, the interactive command line that starts when you launch Julia) and run:
-```julia
-   using Pkg
-   Pkg.add("Pluto")
-```
+2. **Open the demonstrations.** Start Julia, paste this line, and press Enter:
 
-3. **Open a notebook.** Launch Pluto by running:
-```julia
-   using Pluto
-   Pluto.run()
-```
-   This opens the Pluto start page in your browser. From there, you can open a notebook in one of two ways:
+   ```julia
+   include(download("https://raw.githubusercontent.com/cdebeule/electrodynamics/main/start.jl"))
+   ```
 
-   - **Directly from GitHub**: paste the raw file URL into the "Open a notebook" box, for example:
+   This installs Pluto and opens a menu in your browser. Click on a demonstration to run it.
 
-     https://raw.githubusercontent.com/cdebeule/electrodynamics/main/pluto/two-charges-field.jl
-   
-      Pluto will download and run it automatically.
+The first time takes a few minutes, because Julia has to install the packages. The next time, start Julia, press ↑ until you see the line again, and press Enter. To stop everything, press Ctrl + C in the Julia window.
 
-   - **From your own computer**: clone or download this repository, then enter the local path to the notebook (e.g. `pluto/two-charges-field.jl`) in the "Open a notebook" box.
+The notebooks are saved in the folder `electrodynamics` in your home folder. You can change them as you like, because starting again only adds new notebooks. To get a fresh copy of a notebook, delete it and start again.
 
-## Notebooks
+## Demonstrations
 
-- [two-charges-field.jl](pluto/two-charges-field.jl)
-- [laplace.jl](pluto/laplace.jl)
+<table>
+<tr>
+<td width="50%"><a href="pluto/two-charges-field.jl"><img src="figures/two-charges-field.png" width="150" align="left" alt="Field lines and equipotentials of two opposite charges"></a>2. Electrostatics 1<br><b><a href="pluto/two-charges-field.jl">Equipotentials and Field Lines of Two Point Charges</a></b><br>Move two point charges and see how their equipotentials and field lines change.</td>
+<td width="50%"><a href="pluto/laplace.jl"><img src="figures/laplace.png" width="150" align="left" alt="Electric potential of conductors that spell NCKU"></a>3. Electrostatics 2<br><b><a href="pluto/laplace.jl">Interactive Laplace equation</a></b><br>Draw conductors with the mouse and see the electric potential around them.</td>
+</tr>
+<tr>
+<td><a href="pluto/dielectric-sphere.jl"><img src="figures/dielectric-sphere.png" width="150" align="left" alt="Field lines through a dielectric sphere"></a>4. Dielectric Matter<br><b><a href="pluto/dielectric-sphere.jl">Dielectric Sphere in a Uniform Electric Field</a></b><br>Change the dielectric constant of a sphere and see how it polarizes and screens the field.</td>
+<td><a href="pluto/current-loops.jl"><img src="figures/current-loops.png" width="150" align="left" alt="Magnetic field lines of a Helmholtz coil"></a>5. Magnetostatics<br><b><a href="pluto/current-loops.jl">Magnetic Field of Two Current Loops</a></b><br>Move two current loops apart and find the uniform field of a Helmholtz coil.</td>
+</tr>
+<tr>
+<td><a href="pluto/switching-on-current.jl"><img src="figures/switching-on-current.png" width="150" align="left" alt="Expanding field around a wire"></a>7. Electrodynamics<br><b><a href="pluto/switching-on-current.jl">Switching on a Current in a Long Wire</a></b><br>Watch the field of a wire build up at the speed of light, and compare it with the quasistatic approximation.</td>
+<td><a href="pluto/stress-tensor.jl"><img src="figures/stress-tensor.png" width="150" align="left" alt="Stress on a sphere around one of two charges"></a>8. Conservation Laws<br><b><a href="pluto/stress-tensor.jl">Maxwell Stress Tensor of Two Point Charges</a></b><br>Put a surface around a charge and read off the force from the field at the surface.</td>
+</tr>
+<tr>
+<td><a href="pluto/reflection-refraction.jl"><img src="figures/reflection-refraction.png" width="150" align="left" alt="Plane wave on an interface"></a>9. Electromagnetic Waves<br><b><a href="pluto/reflection-refraction.jl">Reflection and Refraction of a Plane Wave</a></b><br>Send a plane wave onto an interface and find Brewster's angle and total internal reflection.</td>
+<td><a href="pluto/oscillating-charge.jl"><img src="figures/oscillating-charge.png" width="150" align="left" alt="Field of an oscillating charge"></a>10. Radiation<br><b><a href="pluto/oscillating-charge.jl">Radiation of an Oscillating Charge</a></b><br>See how the field lines of an oscillating charge turn into an outgoing wave.</td>
+</tr>
+</table>
+
+## Other ways to open a notebook
+
+- **From a copy of this repository**: clone or download it, and run `julia start.jl` in its folder.
+
+- **From Pluto**: if you already use Pluto, paste the link of a notebook into the "Open a notebook" box, for example:
+
+  https://raw.githubusercontent.com/cdebeule/electrodynamics/main/pluto/two-charges-field.jl
+
+  Pluto first shows it without running it. Click on "Run notebook code" at the top to start it.
