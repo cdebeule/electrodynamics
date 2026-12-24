@@ -42,6 +42,16 @@ Each stroke becomes a conductor held at the voltage you set, and a single click 
 
 The curves in the picture are **equipotentials**. Tick *field lines* to add the **electric field lines** in white. The electric flux between neighboring lines is always about the same, so the number of lines that leave a conductor is proportional to its charge.
 
+### Things to try
+
+Choose one of the examples from the menu above the picture:
+
+- *Capacitor*: between the plates, the equipotentials are evenly spaced, so the field is uniform. Choose the *open edge* to see a capacitor in empty space.
+
+- *Sharp tip*: the equipotentials are closest together around the tip, so the field is strongest there.
+
+- *Faraday cage*: the potential is nearly constant inside the ring of wires, even though there are gaps between them.
+
 ### Units
 
 Everything in this notebook is dimensionless. Laplace's equation is scale invariant, so only ratios matter. Two plates 10 units long and 1 unit apart give the same potential whether that unit is a millimeter or a meter, and doubling every voltage doubles the whole solution.
@@ -113,57 +123,78 @@ function relax(V, fixed, open)
     V
 end;
 
-# ╔═╡ b14cb25e-801b-4256-9875-ccb47e438641
-# Indices of the grid points from a to b, and up to a distance r around them.
-between(xs, a, b, r) =
-    searchsortedfirst(xs, min(a, b) - r):searchsortedlast(xs, max(a, b) + r);
-
-# ╔═╡ b14cb25e-801b-4256-9875-ccb47e438647
-# Is (x, y) within a distance r of the segment from (x1, y1) to (x2, y2)?
-function near(x, y, (x1, y1), (x2, y2), r)
-    dx, dy = x2 - x1, y2 - y1
-    t = clamp(((x - x1) * dx + (y - y1) * dy) / (dx^2 + dy^2), 0, 1)
-    hypot(x - x1 - t * dx, y - y1 - t * dy) ≤ r
-end;
-
-# ╔═╡ b14cb25e-801b-4256-9875-ccb47e438642
-# Grid points inside a closed path. Along a row, each crossing of the path goes
-# in or out.
-function inside(points, xs)
-    mask = fill(false, length(xs), length(xs))
-    for k in 2:length(points), (i, y) in enumerate(xs)
-        (x1, y1), (x2, y2) = points[k-1], points[k]
-        (y1 ≤ y) == (y2 ≤ y) && continue
-        x = x1 + (y - y1) * (x2 - x1) / (y2 - y1)       # where it crosses the row
-        for j in eachindex(xs)
-            xs[j] > x && (mask[i, j] = !mask[i, j])
-        end
-    end
-    mask
-end;
-
-# ╔═╡ b14cb25e-801b-4256-9875-ccb47e438646
-# Put the conductors on the grid. Returns their voltages V and a matrix that
-# marks their points, with rows along y and columns along x. A point belongs to
-# a conductor if it lies on the stroke or inside a filled shape.
-function rasterize(conductors, xs)
-    n = length(xs)
-    r = max(0.06, 0.75step(xs))             # half width, enough to leave no gaps
-    V, fixed = zeros(Float32, n, n), fill(false, n, n)
-    for (; v, filled, points) in conductors
-        mask = filled ? inside(points, xs) : fill(false, n, n)
-        for k in 2:length(points)
-            p, q = points[k-1], points[k]
-            for j in between(xs, p[1], q[1], r), i in between(xs, p[2], q[2], r)
-                mask[i, j] |= near(xs[j], xs[i], p, q, r)
+# ╔═╡ b14cb25e-801b-4256-9875-ccb47e438650
+begin
+    # Put the conductors on the grid. Returns their voltages V and a matrix that
+    # marks their points, with rows along y and columns along x. A point belongs to
+    # a conductor if it lies on the stroke or inside a filled shape.
+    function rasterize(conductors, xs)
+        n = length(xs)
+        r = max(0.06, 0.75step(xs))             # half width, enough to leave no gaps
+        V, fixed = zeros(Float32, n, n), fill(false, n, n)
+        for (; v, filled, points) in conductors
+            mask = filled ? inside(points, xs) : fill(false, n, n)
+            for k in 2:length(points)
+                p, q = points[k-1], points[k]
+                for j in between(xs, p[1], q[1], r), i in between(xs, p[2], q[2], r)
+                    mask[i, j] |= near(xs[j], xs[i], p, q, r)
+                end
+            end
+            for k in eachindex(mask)
+                mask[k] && (V[k] = v; fixed[k] = true)
             end
         end
-        for k in eachindex(mask)
-            mask[k] && (V[k] = v; fixed[k] = true)
-        end
+        V, fixed
     end
-    V, fixed
-end;
+
+    # Indices of the grid points from a to b, and up to a distance r around them.
+    between(xs, a, b, r) =
+        searchsortedfirst(xs, min(a, b) - r):searchsortedlast(xs, max(a, b) + r)
+
+    # Is (x, y) within a distance r of the segment from (x1, y1) to (x2, y2)?
+    function near(x, y, (x1, y1), (x2, y2), r)
+        dx, dy = x2 - x1, y2 - y1
+        t = clamp(((x - x1) * dx + (y - y1) * dy) / (dx^2 + dy^2), 0, 1)
+        hypot(x - x1 - t * dx, y - y1 - t * dy) ≤ r
+    end
+
+    # Grid points inside a closed path. Along a row, each crossing of the path goes
+    # in or out.
+    function inside(points, xs)
+        mask = fill(false, length(xs), length(xs))
+        for k in 2:length(points), (i, y) in enumerate(xs)
+            (x1, y1), (x2, y2) = points[k-1], points[k]
+            (y1 ≤ y) == (y2 ≤ y) && continue
+            x = x1 + (y - y1) * (x2 - x1) / (y2 - y1)       # where it crosses the row
+            for j in eachindex(xs)
+                xs[j] > x && (mask[i, j] = !mask[i, j])
+            end
+        end
+        mask
+    end
+
+    # Conductor at voltage v along a path. A line or freehand stroke follows the
+    # points. A rectangle has them as opposite corners, and a circle as its center
+    # and a point on it.
+    function conductor(v, points, shape, filled)
+        path = copy(points)
+        path[end] = path[end] .+ (0.001, 0)     # so that a single click has a length
+        (x1, y1), (x2, y2) = first(path), last(path)
+        if shape == "rectangle"
+            path = [(x1, y1), (x2, y1), (x2, y2), (x1, y2), (x1, y1)]
+        elseif shape == "circle"
+            r = hypot(x2 - x1, y2 - y1)
+            path = [(x1 + r * cospi(k / 36), y1 + r * sinpi(k / 36)) for k in 0:72]
+        elseif filled
+            push!(path, path[1])
+        end
+        (v=v, filled=filled, points=path)
+    end
+
+    md"""
+    **Conductors on the grid.** `rasterize` finds the grid points that belong to a conductor, on its stroke or inside its filled shape, and gives them its voltage.
+    """
+end
 
 # ╔═╡ 5b3b4779-d699-400e-a500-618c9bbefeb1
 # Solve the Laplace equation. The solution on a coarser grid is a good first guess.
@@ -186,172 +217,189 @@ function solve(conductors, xs, open)
     relax(V, fixed, open)
 end;
 
-# ╔═╡ b14cb25e-801b-4256-9875-ccb47e438643
-# Conductor at voltage v along a path. A line or freehand stroke follows the
-# points. A rectangle has them as opposite corners, and a circle as its center
-# and a point on it.
-function conductor(v, points, shape, filled)
-    path = copy(points)
-    path[end] = path[end] .+ (0.001, 0)     # so that a single click has a length
-    (x1, y1), (x2, y2) = first(path), last(path)
-    if shape == "rectangle"
-        path = [(x1, y1), (x2, y1), (x2, y2), (x1, y2), (x1, y1)]
-    elseif shape == "circle"
-        r = hypot(x2 - x1, y2 - y1)
-        path = [(x1 + r * cospi(k / 36), y1 + r * sinpi(k / 36)) for k in 0:72]
-    elseif filled
-        push!(path, path[1])
-    end
-    (v=v, filled=filled, points=path)
-end;
-
 # ╔═╡ 1375973e-9111-4718-8fb8-d1caca8c8760
 md"""
 ### Picture
 
 The potential is shown in color, blue where it is negative and red where it is positive. The equipotentials follow from the values at the corners of each grid cell. A field line starts at the surface of a conductor and follows ``-\nabla V`` in small steps to the next conductor. Walking around a conductor, we start a line after every step of flux.
+
+The code for this is in the hidden cells below. Click on the eye to the left of a cell to see it.
 """
 
-# ╔═╡ 1375973e-9111-4718-8fb8-d1caca8c8761
-const colors = [(59, 76, 192), (141, 176, 254), (221, 221, 221), (244, 152, 122),
-                (180, 4, 38)];
+# ╔═╡ 1375973e-9111-4718-8fb8-d1caca8c8770
+begin
+    const colors = [(59, 76, 192), (141, 176, 254), (221, 221, 221), (244, 152, 122),
+                    (180, 4, 38)]
 
-# ╔═╡ 1375973e-9111-4718-8fb8-d1caca8c8762
-# Red, green, and blue for a value between -1 and 1.
-function color(z)
-    t = 2 * clamp(z, -1, 1) + 3
-    k = min(floor(Int, t), 4)
-    (r1, g1, b1), (r2, g2, b2) = colors[k], colors[k+1]
-    mix(a, b) = round(UInt8, a + (t - k) * (b - a))
-    mix(r1, r2), mix(g1, g2), mix(b1, b2)
-end;
+    # Red, green, and blue for a value between -1 and 1.
+    function color(z)
+        t = 2 * clamp(z, -1, 1) + 3
+        k = min(floor(Int, t), 4)
+        (r1, g1, b1), (r2, g2, b2) = colors[k], colors[k+1]
+        mix(a, b) = round(UInt8, a + (t - k) * (b - a))
+        mix(r1, r2), mix(g1, g2), mix(b1, b2)
+    end
 
-# ╔═╡ 1375973e-9111-4718-8fb8-d1caca8c8763
-# Curves on which V equals one of the levels. We go through the grid in cells of
-# two by two steps. In each cell, a curve is a straight line between two sides,
-# and NaN separates the lines. They are sorted into lists by the number of
-# levels that cross a cell, so that we can draw them lighter where they are
-# dense.
-function contour(xs, V, levels)
-    lines = [Float32[] for k in 1:12]
-    for j in 3:2:length(xs), i in 3:2:length(xs)
-        x1, x2, y1, y2 = xs[j-2], xs[j], xs[i-2], xs[i]
-        a, b, c, d = V[i-2, j-2], V[i-2, j], V[i, j], V[i, j-2]
-        corners = ((x1, y1, a), (x2, y1, b), (x2, y2, c), (x1, y2, d))
-        low, high = min(a, b, c, d), max(a, b, c, d)
-        list = lines[clamp(ceil(Int, 2(high - low) / step(levels)), 1, 12)]
-        for level in levels
-            low ≤ level ≤ high || continue
-            cuts = 0
-            for side in 1:4
-                (xa, ya, Va), (xb, yb, Vb) = corners[side], corners[side % 4 + 1]
-                (Va < level) == (Vb < level) && continue
-                t = (level - Va) / (Vb - Va)
-                push!(list, xa + t * (xb - xa), ya + t * (yb - ya))
-                iseven(cuts += 1) && push!(list, NaN, NaN)
+    # Curves on which V equals one of the levels. We go through the grid in cells of
+    # two by two steps. In each cell, a curve is a straight line between two sides,
+    # and NaN separates the lines. They are sorted into lists by the number of
+    # levels that cross a cell, so that we can draw them lighter where they are
+    # dense.
+    function contour(xs, V, levels)
+        lines = [Float32[] for k in 1:12]
+        for j in 3:2:length(xs), i in 3:2:length(xs)
+            x1, x2, y1, y2 = xs[j-2], xs[j], xs[i-2], xs[i]
+            a, b, c, d = V[i-2, j-2], V[i-2, j], V[i, j], V[i, j-2]
+            corners = ((x1, y1, a), (x2, y1, b), (x2, y2, c), (x1, y2, d))
+            low, high = min(a, b, c, d), max(a, b, c, d)
+            list = lines[clamp(ceil(Int, 2(high - low) / step(levels)), 1, 12)]
+            for level in levels
+                low ≤ level ≤ high || continue
+                cuts = 0
+                for side in 1:4
+                    (xa, ya, Va), (xb, yb, Vb) = corners[side], corners[side % 4 + 1]
+                    (Va < level) == (Vb < level) && continue
+                    t = (level - Va) / (Vb - Va)
+                    push!(list, xa + t * (xb - xa), ya + t * (yb - ya))
+                    iseven(cuts += 1) && push!(list, NaN, NaN)
+                end
             end
         end
+        lines
     end
-    lines
-end;
 
-# ╔═╡ 1375973e-9111-4718-8fb8-d1caca8c8767
-# Walk around a conductor, starting from side d of the point (i, j), with the
-# conductor on the left. Returns the middle (y, x) and the direction (dy, dx) of
-# every side, and the flux of the field that leaves it.
-function follow_surface(V, solid, i, j, d, seen)
-    n = size(V, 1)
-    directions = ((0, 1), (1, 0), (0, -1), (-1, 0))         # right, up, left, down
-    is_solid(i, j) = 1 ≤ i ≤ n && 1 ≤ j ≤ n && solid[i, j]
-    surface = NTuple{5,Float64}[]
-    is_solid((i, j) .+ directions[d]...) && return surface
-    while !seen[i, j, d]
-        seen[i, j, d] = true
-        (oi, oj), (di, dj) = directions[d], directions[d % 4 + 1]   # out, and along
-        a, b = i + oi, j + oj
-        f = 1 ≤ a ≤ n && 1 ≤ b ≤ n ? max(V[i, j] - V[a, b], 0) : 0
-        push!(surface, (i + oi/2, j + oj/2, di, dj, f))
-        if is_solid(a + di, b + dj)
-            i, j, d = a + di, b + dj, (d + 2) % 4 + 1       # turn right
-        elseif is_solid(i + di, j + dj)
-            i, j = i + di, j + dj                           # go straight on
-        else
-            d = d % 4 + 1                                   # turn left
-        end
-    end
-    surface
-end;
+    md"""
+    **Colors and equipotentials.** `contour` goes through the cells of the grid, and draws a line through the points where ``V`` equals one of the levels.
+    """
+end
 
-# ╔═╡ 1375973e-9111-4718-8fb8-d1caca8c8766
-# Direction of the field, from the four grid points around (y, x).
-function direction(V, y, x)
-    n = size(V, 1)
-    i, j = clamp(floor(Int, y), 1, n - 1), clamp(floor(Int, x), 1, n - 1)
-    a, b = y - i, x - j
-    Ey = (1 - b) * (V[i, j] - V[i+1, j]) + b * (V[i, j+1] - V[i+1, j+1])
-    Ex = (1 - a) * (V[i, j] - V[i, j+1]) + a * (V[i+1, j] - V[i+1, j+1])
-    E = hypot(Ey, Ex) + 1e-20
-    Ey / E, Ex / E
-end;
+# ╔═╡ 1375973e-9111-4718-8fb8-d1caca8c8771
+begin
+    # Field lines from one conductor to another. The flux between neighboring lines
+    # is always about the same, so their number is proportional to the charge. NaN
+    # separates the lines.
+    function field_lines(xs, V, solid, flux)
+        n = size(V, 1)
+        lines, seen = Float32[], fill(false, n, n, 4)
+        for j in 1:n, i in 1:n, d in 1:4
+            solid[i, j] || continue
+            surface = follow_surface(V, solid, i, j, d, seen)
+            total = sum(last, surface; init=0.0)
+            N = 2round(Int, total / 2flux)              # an even number of lines
+            N == 0 && continue
 
-# ╔═╡ 1375973e-9111-4718-8fb8-d1caca8c8765
-# Follow the field from the grid position (y, x) in steps of h, and keep the
-# line if it ends on a conductor.
-function trace!(lines, xs, V, solid, y, x; h=0.5)
-    n, start = size(V, 1), length(lines)
-    for _ in 1:4n/h
-        push!(lines, xs[1] + step(xs) * (x - 1), xs[1] + step(xs) * (y - 1))
-        dy, dx = direction(V, y, x)
-        dy, dx = direction(V, y + h/2 * dy, x + h/2 * dx)   # halfway the step
-        y, x = y + h * dy, x + h * dx
-        1 ≤ y < n && 1 ≤ x < n || break
-        solid[round(Int, y), round(Int, x)] || continue
-        push!(lines, xs[1] + step(xs) * (x - 1), xs[1] + step(xs) * (y - 1))
-        push!(lines, NaN, NaN)
-        return
-    end
-    resize!(lines, start)
-end;
-
-# ╔═╡ 1375973e-9111-4718-8fb8-d1caca8c8764
-# Field lines from one conductor to another. The flux between neighboring lines
-# is always about the same, so their number is proportional to the charge. NaN
-# separates the lines.
-function field_lines(xs, V, solid, flux)
-    n = size(V, 1)
-    lines, seen = Float32[], fill(false, n, n, 4)
-    for j in 1:n, i in 1:n, d in 1:4
-        solid[i, j] || continue
-        surface = follow_surface(V, solid, i, j, d, seen)
-        total = sum(last, surface; init=0.0)
-        N = 2round(Int, total / 2flux)              # an even number of lines
-        N == 0 && continue
-
-        # Where to start? The height y of the surface as a function of the flux
-        # q is a wave with period `total`. Its phase makes the lines as
-        # symmetric as the conductor.
-        height = sum(y * f for (y, x, dy, dx, f) in surface) / total
-        q, wave = 0.0, 0.0im
-        for (y, x, dy, dx, f) in surface
-            wave += (y - height) * f * cispi(-2(q + f/2) / total)
-            q += f
-        end
-        q = N * angle(wave) / 2π - 0.5              # in steps of flux from here on
-
-        for (y, x, dy, dx, f) in surface    # a line starts at each integer q
-            f *= N / total
-            for k in ceil(Int, q):ceil(Int, q + f)-1
-                t = (k - q) / f - 0.5
-                trace!(lines, xs, V, solid, y + t * dy, x + t * dx)
+            # Where to start? The height y of the surface as a function of the flux
+            # q is a wave with period `total`. Its phase makes the lines as
+            # symmetric as the conductor.
+            height = sum(y * f for (y, x, dy, dx, f) in surface) / total
+            q, wave = 0.0, 0.0im
+            for (y, x, dy, dx, f) in surface
+                wave += (y - height) * f * cispi(-2(q + f/2) / total)
+                q += f
             end
-            q += f
+            q = N * angle(wave) / 2π - 0.5              # in steps of flux from here on
+
+            for (y, x, dy, dx, f) in surface    # a line starts at each integer q
+                f *= N / total
+                for k in ceil(Int, q):ceil(Int, q + f)-1
+                    t = (k - q) / f - 0.5
+                    trace!(lines, xs, V, solid, y + t * dy, x + t * dx)
+                end
+                q += f
+            end
         end
+        lines
     end
-    lines
-end;
+
+    # Walk around a conductor, starting from side d of the point (i, j), with the
+    # conductor on the left. Returns the middle (y, x) and the direction (dy, dx) of
+    # every side, and the flux of the field that leaves it.
+    function follow_surface(V, solid, i, j, d, seen)
+        n = size(V, 1)
+        directions = ((0, 1), (1, 0), (0, -1), (-1, 0))         # right, up, left, down
+        is_solid(i, j) = 1 ≤ i ≤ n && 1 ≤ j ≤ n && solid[i, j]
+        surface = NTuple{5,Float64}[]
+        is_solid((i, j) .+ directions[d]...) && return surface
+        while !seen[i, j, d]
+            seen[i, j, d] = true
+            (oi, oj), (di, dj) = directions[d], directions[d % 4 + 1]   # out, and along
+            a, b = i + oi, j + oj
+            f = 1 ≤ a ≤ n && 1 ≤ b ≤ n ? max(V[i, j] - V[a, b], 0) : 0
+            push!(surface, (i + oi/2, j + oj/2, di, dj, f))
+            if is_solid(a + di, b + dj)
+                i, j, d = a + di, b + dj, (d + 2) % 4 + 1       # turn right
+            elseif is_solid(i + di, j + dj)
+                i, j = i + di, j + dj                           # go straight on
+            else
+                d = d % 4 + 1                                   # turn left
+            end
+        end
+        surface
+    end
+
+    # Follow the field from the grid position (y, x) in steps of h, and keep the
+    # line if it ends on a conductor.
+    function trace!(lines, xs, V, solid, y, x; h=0.5)
+        n, start = size(V, 1), length(lines)
+        for _ in 1:4n/h
+            push!(lines, xs[1] + step(xs) * (x - 1), xs[1] + step(xs) * (y - 1))
+            dy, dx = direction(V, y, x)
+            dy, dx = direction(V, y + h/2 * dy, x + h/2 * dx)   # halfway the step
+            y, x = y + h * dy, x + h * dx
+            1 ≤ y < n && 1 ≤ x < n || break
+            solid[round(Int, y), round(Int, x)] || continue
+            push!(lines, xs[1] + step(xs) * (x - 1), xs[1] + step(xs) * (y - 1))
+            push!(lines, NaN, NaN)
+            return
+        end
+        resize!(lines, start)
+    end
+
+    # Direction of the field, from the four grid points around (y, x).
+    function direction(V, y, x)
+        n = size(V, 1)
+        i, j = clamp(floor(Int, y), 1, n - 1), clamp(floor(Int, x), 1, n - 1)
+        a, b = y - i, x - j
+        Ey = (1 - b) * (V[i, j] - V[i+1, j]) + b * (V[i, j+1] - V[i+1, j+1])
+        Ex = (1 - a) * (V[i, j] - V[i, j+1]) + a * (V[i+1, j] - V[i+1, j+1])
+        E = hypot(Ey, Ex) + 1e-20
+        Ey / E, Ex / E
+    end
+
+    md"""
+    **Field lines.** `field_lines` walks around each conductor and starts a line after every step of flux. `trace!` follows it to the next conductor.
+    """
+end
 
 # ╔═╡ 29c6ccbc-efda-4925-8cf2-b8d85e80c7f8
 begin
+    # Everything that the browser needs to draw the potential, its equipotentials,
+    # the field lines, and the conductors.
+    function show_potential(V, xs, pad)
+        n, vmax = length(xs), max(maximum(abs, V), 1f-6)
+        ΔV = vmax / 10
+        image = UInt8[]                             # from the upper left corner
+        for i in n:-1:1, j in 1:n
+            r, g, b = color(V[i, j] / vmax)
+            push!(image, r, g, b, 0xff)
+        end
+        curves = contour(xs, V, ΔV * (-9.5:9.5))
+        lines = Float32[]
+        if pad.lines
+            solid = rasterize(pad.conductors, xs)[2]
+            if !pad.open                        # field lines can end on a grounded edge
+                for k in 1:n
+                    solid[1, k] = solid[n, k] = solid[k, 1] = solid[k, n] = true
+                end
+            end
+            lines = field_lines(xs, V, solid, 3ΔV)
+        end
+        conductors = [(points=c.points, filled=c.filled, color=color(c.v / vmax))
+                      for c in pad.conductors]
+        data = (; V=vec(V), image, curves, lines, conductors)
+        Potential(data, round(vmax, sigdigits=3))
+    end
+
     struct Potential
         data
         vmax
@@ -394,6 +442,7 @@ begin
     Base.show(io::IO, ::MIME{Symbol("text/html")}, p::DrawPad) = print(io, """
     <div class="drawpad">
     <style>
+        pluto-output h1 { font-size: 1.7rem }
         pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
         .drawpad { width: 604px; font: 13px system-ui, sans-serif }
         .drawpad div { display: flex; gap: 8px; align-items: center; margin: 4px 0; white-space: nowrap }
@@ -501,37 +550,9 @@ begin
     """)
 
     md"""
-    **Drawing pad.** `DrawPad` is the canvas you draw on. It hands the strokes to Julia as conductors, in the same coordinates as the grid. To save the picture, right-click on it.
+    **Drawing pad.** `DrawPad` is the canvas you draw on. It hands the strokes to Julia as conductors, in the same coordinates as the grid, and draws the picture that `show_potential` sends back. To save the picture, right-click on it.
     """
 end
-
-# ╔═╡ 1375973e-9111-4718-8fb8-d1caca8c8769
-# Everything that the browser needs to draw the potential, its equipotentials,
-# the field lines, and the conductors.
-function show_potential(V, xs, pad)
-    n, vmax = length(xs), max(maximum(abs, V), 1f-6)
-    ΔV = vmax / 10
-    image = UInt8[]                             # from the upper left corner
-    for i in n:-1:1, j in 1:n
-        r, g, b = color(V[i, j] / vmax)
-        push!(image, r, g, b, 0xff)
-    end
-    curves = contour(xs, V, ΔV * (-9.5:9.5))
-    lines = Float32[]
-    if pad.lines
-        solid = rasterize(pad.conductors, xs)[2]
-        if !pad.open                        # field lines can end on a grounded edge
-            for k in 1:n
-                solid[1, k] = solid[n, k] = solid[k, 1] = solid[k, n] = true
-            end
-        end
-        lines = field_lines(xs, V, solid, 3ΔV)
-    end
-    conductors = [(points=c.points, filled=c.filled, color=color(c.v / vmax))
-                  for c in pad.conductors]
-    data = (; V=vec(V), image, curves, lines, conductors)
-    Potential(data, round(vmax, sigdigits=3))
-end;
 
 # ╔═╡ b481f7a6-7d5c-4909-a22b-f10b44973690
 begin
@@ -620,20 +641,10 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═5b3b4779-d699-400e-a500-618c9bbefebb
 # ╠═5b3b4779-d699-400e-a500-618c9bbefeb0
 # ╠═5b3b4779-d699-400e-a500-618c9bbefeb1
-# ╠═b14cb25e-801b-4256-9875-ccb47e438646
-# ╠═b14cb25e-801b-4256-9875-ccb47e438641
-# ╠═b14cb25e-801b-4256-9875-ccb47e438647
-# ╠═b14cb25e-801b-4256-9875-ccb47e438642
-# ╠═b14cb25e-801b-4256-9875-ccb47e438643
+# ╟─b14cb25e-801b-4256-9875-ccb47e438650
 # ╟─1375973e-9111-4718-8fb8-d1caca8c8760
-# ╠═1375973e-9111-4718-8fb8-d1caca8c8761
-# ╠═1375973e-9111-4718-8fb8-d1caca8c8762
-# ╠═1375973e-9111-4718-8fb8-d1caca8c8763
-# ╠═1375973e-9111-4718-8fb8-d1caca8c8764
-# ╠═1375973e-9111-4718-8fb8-d1caca8c8767
-# ╠═1375973e-9111-4718-8fb8-d1caca8c8765
-# ╠═1375973e-9111-4718-8fb8-d1caca8c8766
-# ╠═1375973e-9111-4718-8fb8-d1caca8c8769
+# ╟─1375973e-9111-4718-8fb8-d1caca8c8770
+# ╟─1375973e-9111-4718-8fb8-d1caca8c8771
 # ╟─29c6ccbc-efda-4925-8cf2-b8d85e80c7f8
 # ╟─b481f7a6-7d5c-4909-a22b-f10b44973690
 # ╠═378b5d23-5fb6-4bf8-be1d-a29aabdf4d61

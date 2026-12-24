@@ -30,14 +30,36 @@ begin
     default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
             legendfontsize=12, fg_legend=:transparent, tickfontsize=10,
             guidefontsize=14, overwrite_figure=false)
-    no_ticks = (Float64[], String[])        # `false` takes a second to compile
 end;
 
 # ╔═╡ 498755b6-dcc1-4983-b06e-93ef5abb8228
 md"""
-### Maxwell Stress Tensor of Two Point Charges
+# Maxwell Stress Tensor of Two Point Charges
 
-This notebook visualizes how the force between **two point charges** follows from the **Maxwell stress tensor** on a plane between them.
+This notebook visualizes how the force between **two point charges** follows from the **Maxwell stress tensor** on a plane between them. Change the second charge, and move the plane.
+"""
+
+# ╔═╡ 498755b6-dcc1-4983-b06e-93ef5abb8229
+md"""
+### What you see
+
+The plane divides space into two halves, and the volume ``V`` is everything to its right (shaded). The arrows show the force on ``V`` per unit area of the plane, which follows from the field at that point:
+
+- Where the field is **perpendicular** to the plane, it pulls on ``V``, like a stretched rope (red).
+
+- Where the field is **parallel** to the plane, it pushes on ``V``, like a compressed gas (blue).
+
+Above the figure, the total force on ``V`` is compared with **Coulomb's law**, in units of ``q_1^2 / 4\pi\varepsilon_0 d^2``. A negative force points to the left. In the total, the arrows far from the axis count more, because each arrow stands for a ring of the plane around the ``x`` axis.
+
+### Things to try
+
+- Move the plane between the charges. The arrows change, but the total force does not. It is always the force on ``q_2``.
+
+- Move the plane past one of the charges. The total force is now zero, because ``V`` contains either no charge, or both charges, and the forces between them cancel.
+
+- Give both charges the same sign. The field lines then run along the plane instead of through it, and the charges are pushed apart.
+
+### Theory
 
 For static fields, the force on all charges in a volume ``V`` only depends on the field at its surface:
 
@@ -47,20 +69,11 @@ F_i = \oint T_{ij} \, da_j,
 T_{ij} = \varepsilon_0 \left( E_i E_j - \frac{1}{2} \delta_{ij} E^2 \right)
 ```
 
-Here, ``V`` is everything to the right of the plane (shaded). Only the plane contributes to the integral, because the field vanishes fast enough at infinity. The arrows show the force on ``V`` per unit area of the plane:
+Here, only the plane contributes to the integral, because the field vanishes fast enough at infinity.
 
-- Where the field is **perpendicular** to the plane, it pulls on ``V``, like a stretched rope (red).
+### Code
 
-- Where the field is **parallel** to the plane, it pushes on ``V``, like a compressed gas (blue).
-
-For opposite charges, the field lines go through the plane, and the charges are pulled together. For equal charges, the field lines run along the plane, and the charges are pushed apart.
-
-The lower plot shows the total force on ``V`` for each position of the plane. The arrows change when you move the plane, but as long as it is between the charges, the total force is always the force on ``q_2`` from Coulomb's law. If ``V`` contains both charges or none, the total force is zero.
-"""
-
-# ╔═╡ da1c992a-d27c-4bd5-b480-12434dcdb4d1
-md"""
-The functions below use the distance ``d`` between the charges as the unit of length, and units where ``4\pi\varepsilon_0 = 1``. The **stream function** gives the field lines, as in the notebook on two point charges.
+The function `figure` makes the picture, with the functions that it uses below it. Change something and press Shift + Enter to see what happens. The code uses the distance ``d`` between the charges as the unit of length, and units where ``4\pi\varepsilon_0 = 1``. The **stream function** gives the field lines, as in the notebook on two point charges.
 """
 
 # ╔═╡ 09fd73ea-62a6-428c-962e-1d377736d252
@@ -81,39 +94,16 @@ function traction(E, n)
 end;
 
 # ╔═╡ 044452f9-38ab-4434-bff9-6ba2a02320d8
-# Total force along x on everything to the right of the plane, as a sum over
-# thin rings.
+# Total force along x on everything to the right of the plane. We divide the plane
+# into thin rings around the x axis.
 function force(charges, x0; N=1000)
     F = 0.0
     for k in 1:N
-        u = (k - 0.5) / N
+        u = (k - 0.5) / N                           # from 0 to 1
         y, dy = u / (1 - u), 1 / (1 - u)^2 / N      # radius and width of the ring
         F += traction(field(x0, y, charges), (-1, 0))[1] * 2π * y * dy
     end
     F
-end;
-
-# ╔═╡ 4b81c85b-39e9-40e8-8a1f-5c2d639a8022
-# Outline of an arrow from a to b. A short arrow is also thinner.
-function arrow(a, b, width)
-    len = hypot((b .- a)...) + eps()
-    along = (b .- a) ./ len
-    across = (-along[2], along[1])
-    w, head = min(width, len / 4) / 2, min(4.5width, 0.6len)
-    base = b .- head .* along                       # where the head starts
-    [a .- w .* across, base .- w .* across, base .- 0.4head .* across, b,
-     base .+ 0.4head .* across, base .+ w .* across, a .+ w .* across, (NaN, NaN)]
-end;
-
-# ╔═╡ 4f6d58fd-09b8-47dc-8a00-80051f6781ed
-# Mark each charge (q, x) on the x axis with its sign.
-function draw_charges!(charges)
-    for (q, x) in charges
-        iszero(q) && continue
-        scatter!([x], [0]; c=q > 0 ? :black : :white, markersize=10)
-        scatter!([x], [0]; c=q > 0 ? :white : :black, markerstrokewidth=2,
-                 marker=(q > 0 ? :cross : :hline, 6))
-    end
 end;
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
@@ -160,12 +150,30 @@ begin
     # Formula in the labels of a plot.
     tex(formula) = "\$" * formula * "\$"
 
-    # Entry at height `y` in the legend of a plot, with a line from `x1` to `x2`.
-    legend_entry!(x1, x2, y, label; size=12, style...) = plot!([x1, x2], [y, y];
-        series_annotations=[text(""), text(" " * label, size, :left)], style...)
+    # Mark each charge (q, x) on the x axis with its sign.
+    function draw_charges!(charges)
+        for (q, x) in charges
+            iszero(q) && continue
+            scatter!([x], [0]; c=q > 0 ? :black : :white, markersize=10)
+            scatter!([x], [0]; c=q > 0 ? :white : :black, markerstrokewidth=2,
+                     marker=(q > 0 ? :cross : :hline, 6))
+        end
+    end
+
+    # Outline of an arrow from a to b. A short arrow is also thinner.
+    function arrow(a, b, width)
+        len = hypot((b .- a)...) + eps()
+        along = (b .- a) ./ len
+        across = (-along[2], along[1])
+        w, head = min(width, len / 4) / 2, min(4.5width, 0.6len)
+        base = b .- head .* along                       # where the head starts
+        [a .- w .* across, base .- w .* across, base .- 0.4head .* across, b,
+         base .+ 0.4head .* across, base .+ w .* across, a .+ w .* across, (NaN, NaN)]
+    end
 
     md"""
-    **Slider and picture.** `Slider` lets you choose a value, and `picture` shows a plot quickly enough to follow it. $(HTML("<style>
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, `draw_charges!` marks the charges, and `arrow` gives the outline of an arrow. Click on the eye to the left to see their code. $(HTML("<style>
+    pluto-output h1 { font-size: 1.7rem }
     pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
     bond input { vertical-align: middle }
     bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
@@ -175,23 +183,28 @@ end
 
 # ╔═╡ 2c0077c9-1fe1-47d4-9302-427f4d1101d4
 md"""
-charge ``q_2 / q_1`` $(@bind q Slider(-1:0.1:1, -1.0)) \
-position of the plane ``x_0 / d`` $(@bind x0 Slider([-1:0.1:-0.6; -0.4:0.1:0.4; 0.6:0.1:1], 0.0))
+charge ``q_2 / q_1`` $(@bind q Slider(-1:0.1:1, -1.0)) ``\quad`` position of the plane ``x_0 / d`` $(@bind x0 Slider([-1:0.1:-0.6; -0.4:0.1:0.4; 0.6:0.1:1], 0.0))
 """
 
 # ╔═╡ f29ed64d-a4f7-4c63-a7f1-f5e12b14c3fb
-let
-    charges = ((1.0, -0.5), (q, 0.5))
+function figure(q, x0)
+    charges = ((1.0, -0.5), (q, 0.5))       # charge and position
     xs, ys = range(-1.25, 1.25, length=150), range(-1, 1, length=120)
     ψ = [stream(x, y, charges) for y in ys, x in xs]
 
-    lines = plot([x0, 1.25, 1.25, x0], [-1.0, -1.0, 1.0, 1.0]; seriestype=:shape,
-                 c=:gray93, lw=0, xlims=(-1.25, 1.25), ylims=(-1.0, 1.0),
-                 xticks=no_ticks, ylabel=tex("y/d"), legend=:outertop,
-                 legend_columns=2)
+    # total force on V, from the stress tensor and from Coulomb's law
+    F, coulomb = force(charges, x0), abs(x0) < 0.5 ? q : 0.0
+    number(x) = replace(string(round(x, digits=2) + 0.0), "-" => "−")
+
+    # the volume V, the field lines, and the plane
+    plot([x0, 1.25, 1.25, x0], [-1.0, -1.0, 1.0, 1.0]; seriestype=:shape,
+         c=:gray93, lw=0, size=(560, 540), aspect_ratio=:equal,
+         xlims=(-1.25, 1.25), ylims=(-1.0, 1.0), xlabel=tex("x/d"),
+         ylabel=tex("y/d"), legend=:outertop, legend_columns=3, label=" V  ",
+         titlefontsize=12, title="Force on V:   stress tensor " * number(F) *
+                                 "   Coulomb's law " * number(coulomb))
     contour!(xs, ys, ψ; levels=-1.95:0.1:1.95, c=:gray65, lw=1)
     plot!([x0, x0], [-1.0, 1.0]; c=:black, lw=2)
-    legend_entry!(1.05, 1.05, 0.86, tex("V"); size=14, lw=0)
 
     # force per unit area on V, whose outward normal is -x
     heights = -0.9:0.1:0.9
@@ -205,19 +218,11 @@ let
     plot!(pull; seriestype=:shape, c=red, lw=0, label=" pull on V  ")
     plot!(push; seriestype=:shape, c=blue, lw=0, label=" push on V")
     draw_charges!(charges)
+    picture(current())
+end;
 
-    x = [-1.2:0.05:-0.6; -0.4:0.05:0.4; 0.6:0.05:1.2]
-    total = plot([-1.25, -0.5, -0.5, 0.5, 0.5, 1.25], [0.0, 0.0, q, q, 0.0, 0.0];
-                 c=:gray, lw=2, xlims=(-1.25, 1.25), ylims=(-1.3, 1.3),
-                 xlabel=tex("x/d"), ylabel=tex("F_x\\;(q_1^2/4πε_0 d^2)"))
-    scatter!(x, [force(charges, a) for a in x]; c=:white, markersize=3)
-    scatter!([x0], [force(charges, x0)]; c=:black, markersize=6)
-    legend_entry!(-1.2, -1.08, 0.95, "Coulomb's law"; size=9, c=:gray, lw=2)
-    legend_entry!(0.65, 0.65, 0.95, " stress tensor"; size=9, c=:white,
-                  marker=(:circle, 3))
-    picture(plot(lines, total; size=(560, 700),
-                 layout=grid(2, 1, heights=[0.7, 0.3])))
-end
+# ╔═╡ f29ed64d-a4f7-4c63-a7f1-f5e12b14c3f0
+figure(q, x0)
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1441,14 +1446,13 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╔═╡ Cell order:
 # ╟─498755b6-dcc1-4983-b06e-93ef5abb8228
 # ╟─2c0077c9-1fe1-47d4-9302-427f4d1101d4
+# ╟─f29ed64d-a4f7-4c63-a7f1-f5e12b14c3f0
+# ╟─498755b6-dcc1-4983-b06e-93ef5abb8229
 # ╠═f29ed64d-a4f7-4c63-a7f1-f5e12b14c3fb
-# ╟─da1c992a-d27c-4bd5-b480-12434dcdb4d1
 # ╠═09fd73ea-62a6-428c-962e-1d377736d252
 # ╠═52d49cfe-3603-4881-896b-b668e27df284
 # ╠═da7d5837-3032-4e44-a419-18ba29cb64af
 # ╠═044452f9-38ab-4434-bff9-6ba2a02320d8
-# ╠═4b81c85b-39e9-40e8-8a1f-5c2d639a8022
-# ╠═4f6d58fd-09b8-47dc-8a00-80051f6781ed
 # ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═5447648b-1bc8-42af-8774-36b8a41d7386
 # ╟─00000000-0000-0000-0000-000000000001

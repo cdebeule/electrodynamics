@@ -34,15 +34,32 @@ end;
 
 # ╔═╡ fdeb7b6a-d172-4849-89d8-4ad879521d05
 md"""
-### Equipotentials and Field Lines of Two Point Charges
+# Equipotentials and Field Lines of Two Point Charges
 
-This notebook visualizes the electrostatic field of **two point charges** on a plane containing both of them, the ``xy`` plane, with the ``x`` axis chosen as the symmetry axis connecting the two charges.
+This notebook visualizes the electrostatic field of **two point charges**. Change the charges and their positions with the sliders.
+"""
 
-Because the configuration is axisymmetric about this line, the problem reduces to two scalar fields on the plane:
+# ╔═╡ fdeb7b6a-d172-4849-89d8-4ad879521d06
+md"""
+### What you see
 
-- The **electric potential** ``V(x,y)``, whose gradient gives the field, ``\mathbf{E} = -\nabla V``. Curves of constant ``V`` are the **equipotentials**.
+The **equipotentials** are shown in blue and the **electric field lines** in red. The flux between neighboring field lines is always the same, so the number of lines that leave a charge is proportional to ``q``.
 
-- The **stream function** ``\psi(x,y)``, defined so that its level curves are the **electric field lines**. It measures the electric flux through the circle around the ``x`` axis that goes through ``(x,y)``, and this flux stays the same when we move along a field line. By construction, ``\nabla V \cdot \nabla \psi = 0``, so equipotentials and field lines are orthogonal.
+### Things to try
+
+- Make one of two equal charges smaller. The point between them where the field vanishes moves toward the smaller charge.
+
+- Set ``q_2 = -q_1``. All field lines that leave one charge end on the other.
+
+- Set ``q_2 = -q_1/2``. Half of the lines that leave ``q_1`` end on ``q_2``, and the others go to infinity.
+
+### Theory
+
+The figure shows a plane containing both charges, the ``xy`` plane, with the ``x`` axis chosen as the symmetry axis connecting them. Because the configuration is axisymmetric about this line, the problem reduces to two scalar fields on the plane:
+
+- The **electric potential** ``V(x,y)``, whose gradient gives the field, ``\mathbf{E} = -\nabla V``. Curves of constant ``V`` are the equipotentials.
+
+- The **stream function** ``\psi(x,y)``, defined so that its level curves are the electric field lines. It measures the electric flux through the circle around the ``x`` axis that goes through ``(x,y)``, and this flux stays the same when we move along a field line. By construction, ``\nabla V \cdot \nabla \psi = 0``, so equipotentials and field lines are orthogonal.
 
 For two point charges ``q_1, q_2`` at positions ``\mathbf{r}_1, \mathbf{r}_2``, both scalar fields are simply superpositions of the single-charge solutions (in units where ``4\pi\varepsilon_0 = 1``):
 
@@ -52,7 +69,9 @@ V(\mathbf{r}) = \sum_i \frac{q_i}{|\mathbf{r} - \mathbf{r}_i|},
 \psi(\mathbf{r}) = \sum_i q_i \, \frac{x - x_i}{|\mathbf{r} - \mathbf{r}_i|}
 ```
 
-The notebook below evaluates these fields on a grid and plots equipotential contours together with field lines. The flux between neighboring field lines is always the same, so the number of lines that leave a charge is proportional to ``q``.
+### Code
+
+The function `figure` evaluates these fields on a grid and draws them. Change something and press Shift + Enter to see what happens.
 """
 
 # ╔═╡ 2b42cd4b-ce18-4d6c-99a9-8c31a3e25639
@@ -60,17 +79,6 @@ potential(x, y, charges) = sum(q / hypot(x - a, y) for (q, a) in charges);
 
 # ╔═╡ 24b96da1-317f-47ff-9158-4614d18668af
 stream(x, y, charges) = sum(q * (x - a) / hypot(x - a, y) for (q, a) in charges);
-
-# ╔═╡ 4f6d58fd-09b8-47dc-8a00-80051f6781ed
-# Mark each charge (q, x) on the x axis with its sign.
-function draw_charges!(charges)
-    for (q, x) in charges
-        iszero(q) && continue
-        scatter!([x], [0]; c=q > 0 ? :black : :white, markersize=10)
-        scatter!([x], [0]; c=q > 0 ? :white : :black, markerstrokewidth=2,
-                 marker=(q > 0 ? :cross : :hline, 6))
-    end
-end;
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
 begin
@@ -116,8 +124,19 @@ begin
     # Formula in the labels of a plot.
     tex(formula) = "\$" * formula * "\$"
 
+    # Mark each charge (q, x) on the x axis with its sign.
+    function draw_charges!(charges)
+        for (q, x) in charges
+            iszero(q) && continue
+            scatter!([x], [0]; c=q > 0 ? :black : :white, markersize=10)
+            scatter!([x], [0]; c=q > 0 ? :white : :black, markerstrokewidth=2,
+                     marker=(q > 0 ? :cross : :hline, 6))
+        end
+    end
+
     md"""
-    **Slider and picture.** `Slider` lets you choose a value, and `picture` shows a plot quickly enough to follow it. $(HTML("<style>
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, and `draw_charges!` marks the charges. Click on the eye to the left to see their code. $(HTML("<style>
+    pluto-output h1 { font-size: 1.7rem }
     pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
     bond input { vertical-align: middle }
     bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
@@ -133,22 +152,27 @@ number of contour levels $(@bind nl Slider(10:5:40, 20))
 """
 
 # ╔═╡ c6567aa1-a53e-4cde-849e-bf066802c0a9
-let
+function figure(q1, x1, q2, x2, nl)
     xs = ys = range(-2, 2, length=150)      # even, so no point lies on a charge
     charges = ((q1, x1), (q2, x2))
     V = [potential(x, y, charges) for y in ys, x in xs]
     ψ = [stream(x, y, charges) for y in ys, x in xs]
-    Δ = 4 / nl
+    Δ = 4 / nl                              # step between the levels
 
     contour(xs, ys, V; levels=-3:Δ:3, c=blue, size=(560, 580), aspect_ratio=:equal,
             xlims=(-2.0, 2.0), ylims=(-2.0, 2.0), xlabel=tex("x"), ylabel=tex("y"),
             legend=:outertop, legend_columns=2)
     contour!(xs, ys, ψ; levels=-2+Δ/2:Δ:2, c=red)
+    draw_charges!(charges)
+
+    # legend
     plot!([NaN], [NaN]; c=blue, label=tex("\\;V(x,y)\\qquad"))
     plot!([NaN], [NaN]; c=red, label=tex("\\;ψ(x,y)"))
-    draw_charges!(charges)
     picture(current())
-end
+end;
+
+# ╔═╡ c6567aa1-a53e-4cde-849e-bf066802c0a0
+figure(q1, x1, q2, x2, nl)
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1372,10 +1396,11 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╔═╡ Cell order:
 # ╟─fdeb7b6a-d172-4849-89d8-4ad879521d05
 # ╟─6ee78a6b-6e0f-45fd-a670-65dc7108445f
+# ╟─c6567aa1-a53e-4cde-849e-bf066802c0a0
+# ╟─fdeb7b6a-d172-4849-89d8-4ad879521d06
 # ╠═c6567aa1-a53e-4cde-849e-bf066802c0a9
 # ╠═2b42cd4b-ce18-4d6c-99a9-8c31a3e25639
 # ╠═24b96da1-317f-47ff-9158-4614d18668af
-# ╠═4f6d58fd-09b8-47dc-8a00-80051f6781ed
 # ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═bf739f8c-4576-40c0-81b3-f48dbfa3e8ea
 # ╟─00000000-0000-0000-0000-000000000001

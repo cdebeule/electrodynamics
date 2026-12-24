@@ -27,16 +27,35 @@ begin
     using AbstractPlutoDingetjes: Bonds
 
     blue, orange = RGB(0.0, 0.0, 0.55), RGB(0.85, 0.45, 0.05)
-    coolwarm = cgrad(:coolwarm)[range(0, 1, length=256)]
+    coolwarm = [RGB{Plots.Colors.N0f8}(c) for c in cgrad(:coolwarm)[0:1/255:1]]
     default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
             tickfontsize=10, guidefontsize=14, overwrite_figure=false)
 end;
 
 # ╔═╡ a5c561f2-aced-429e-a66e-fbfa00600d39
 md"""
-### Reflection and Refraction of a Plane Wave
+# Reflection and Refraction of a Plane Wave
 
-This notebook visualizes a **plane wave** that falls on the interface ``z = 0`` between two nonmagnetic media, with index of refraction ``n_1`` for ``z < 0`` and ``n_2`` for ``z > 0``.
+This notebook visualizes a **plane wave** that falls on the interface between two nonmagnetic media, with index of refraction ``n_1`` on the left and ``n_2`` on the right. Change the angle of incidence ``\theta_I``, the media, and the polarization.
+"""
+
+# ╔═╡ a5c561f2-aced-429e-a66e-fbfa00600d40
+md"""
+### What you see
+
+The color shows the field normal to the plane of incidence, for an incident wave with amplitude 1. The arrows show the directions in which the waves travel, thicker for a wave that carries more power.
+
+The lower plot shows the **reflectance** ``R``, which is the fraction of the power that is reflected, for both polarizations. The dot marks the angle and the polarization that you chose.
+
+### Things to try
+
+- Choose p polarization, and find **Brewster's angle**, where nothing is reflected.
+
+- Make ``n_1`` larger than ``n_2``. Beyond the **critical angle**, all light is reflected, and the field in the second medium decays with the distance to the interface.
+
+- Press play to see the waves travel.
+
+### Theory
 
 The plane of incidence, here the ``xz`` plane, is a mirror plane. The two polarizations therefore do not mix, and for each of them the problem reduces to one scalar field on this plane:
 
@@ -44,7 +63,7 @@ The plane of incidence, here the ``xz`` plane, is a mirror plane. The two polari
 
 - For **p polarization**, the magnetic field ``B_y`` normal to the plane of incidence.
 
-This field is continuous at the interface. For an incident wave with amplitude 1, it is given by
+This field is continuous at the interface ``z = 0``, and given by
 
 ```math
 \begin{cases}
@@ -53,9 +72,11 @@ e^{i(k_x x + k_{1z} z)} + r \, e^{i(k_x x - k_{1z} z)} & z < 0 \\
 \end{cases}
 ```
 
-with ``r`` the reflection coefficient from the Fresnel equations. The component ``k_x = (n_1 \omega/c) \sin\theta_I`` along the interface is the same for all waves, which gives Snell's law. If ``n_1 \sin\theta_I > n_2``, the component ``k_{2z}`` is imaginary: all light is reflected, and the field in the second medium decays with the distance to the interface.
+with ``r`` the reflection coefficient from the Fresnel equations, and ``R = |r|^2``. The component ``k_x = (n_1 \omega/c) \sin\theta_I`` along the interface is the same for all waves, which gives Snell's law. If ``n_1 \sin\theta_I > n_2``, the component ``k_{2z}`` is imaginary, and the wave in the second medium decays.
 
-The arrows show the directions in which the waves travel, thicker for a wave that carries more power. The lower plot shows the reflectance ``R = |r|^2``, which is the fraction of the power that is reflected. For p polarization, it vanishes at **Brewster's angle**. Beyond the **critical angle**, it is 1 for both polarizations.
+### Code
+
+The function `figure` makes the picture, with the functions that it uses below it. Change something and press Shift + Enter to see what happens. The code uses the wavelength in vacuum as the unit of length.
 """
 
 # ╔═╡ f8ddc4a5-97ae-4e1d-885a-c27de3ef109a
@@ -68,21 +89,9 @@ function scattering(θ, n1, n2, polarization)
 end;
 
 # ╔═╡ 4b81c85b-39e9-40e8-8a1f-5c2d639a8021
-# Field at x = 0 and t = 0 as a function of z, in vacuum wavelengths.
+# Field at x = 0 and t = 0 as a function of z.
 along_z(z, (; k1z, k2z, r)) =
     z < 0 ? cispi(2k1z*z) + r * cispi(-2k1z*z) : (1 + r) * cispi(2k2z*z);
-
-# ╔═╡ 4b81c85b-39e9-40e8-8a1f-5c2d639a8022
-# Outline of an arrow from a to b. A short arrow is also thinner.
-function arrow(a, b, width)
-    len = hypot((b .- a)...) + eps()
-    along = (b .- a) ./ len
-    across = (-along[2], along[1])
-    w, head = min(width, len / 4) / 2, min(4.5width, 0.6len)
-    base = b .- head .* along                       # where the head starts
-    [a .- w .* across, base .- w .* across, base .- 0.4head .* across, b,
-     base .+ 0.4head .* across, base .+ w .* across, a .+ w .* across, (NaN, NaN)]
-end;
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
 begin
@@ -156,13 +165,9 @@ begin
     # Formula in the labels of a plot.
     tex(formula) = "\$" * formula * "\$"
 
-    # Color map of `F`: the colors from `low` to `high` for the values at the corners of the
-    # pixels. A pixel gets the average color of its corners, which makes sharp fronts smooth.
-    function paint(F, low, high, colors)
-        C = [colors[round(Int, clamp(1 + 255 * (f - low) / (high - low), 1, 256))] for f in F]
-        m, n = size(F) .- 1
-        [(C[i, j] + C[i+1, j] + C[i, j+1] + C[i+1, j+1]) / 4 for i in 1:m, j in 1:n]
-    end
+    # Color for every value in `F`: the first color at `low`, and the last at `high`.
+    paint(F, low, high, colors) =
+        [colors[round(Int, 1 + 255 * clamp((f - low) / (high - low), 0, 1))] for f in F]
 
     # Color scale between two numbers, to use in a text.
     function color_scale(low, high, colors)
@@ -175,8 +180,20 @@ begin
     legend_entry!(x1, x2, y, label; size=12, style...) = plot!([x1, x2], [y, y];
         series_annotations=[text(""), text(" " * label, size, :left)], style...)
 
+    # Outline of an arrow from a to b. A short arrow is also thinner.
+    function arrow(a, b, width)
+        len = hypot((b .- a)...) + eps()
+        along = (b .- a) ./ len
+        across = (-along[2], along[1])
+        w, head = min(width, len / 4) / 2, min(4.5width, 0.6len)
+        base = b .- head .* along                       # where the head starts
+        [a .- w .* across, base .- w .* across, base .- 0.4head .* across, b,
+         base .+ 0.4head .* across, base .+ w .* across, a .+ w .* across, (NaN, NaN)]
+    end
+
     md"""
-    **Slider and picture.** `Slider` lets you choose a value, and `picture` shows a plot quickly enough to follow it. `paint` makes the color map. $(HTML("<style>
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, `paint` turns values into colors, `legend_entry!` adds a line to the legend, and `arrow` gives the outline of an arrow. Click on the eye to the left to see their code. $(HTML("<style>
+    pluto-output h1 { font-size: 1.7rem }
     pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
     bond input { vertical-align: middle }
     bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
@@ -188,25 +205,29 @@ end
 # ╔═╡ 6084de26-9136-4c80-9a1e-24c4c90f67aa
 md"""
 ``\theta_I`` $(@bind θ Slider(0:89, 45)) ``\quad n_1`` $(@bind n1 Slider(1:0.1:2.5, 1.0)) ``\quad n_2`` $(@bind n2 Slider(1:0.1:2.5, 1.5)) \
-polarization $(@bind polarization Choice(["s", "p"])) ``\quad`` time ``\omega t / 2\pi`` $(@bind t Slider(0:0.01:1, 0.0; play=4))
-
-``E_y`` (s) or ``B_y`` (p): $(color_scale(-2, 2, coolwarm))
+polarization $(@bind polarization Choice(["s", "p"])) ``\quad`` time ``\omega t / 2\pi`` $(@bind t Slider(0:0.01:1, 0.0; play=4)) \
+``E_y`` (s) or ``B_y`` (p) $(color_scale(-2, 2, coolwarm))
 """
 
 # ╔═╡ 2f8d6881-2d9f-4b8e-a31c-719be1b540ea
-let
+function figure(θ, n1, n2, polarization, t)
     L = 3.0
-    zs = xs = range(-L, L, length=401)      # in units of the vacuum wavelength
+    N = 570                                 # number of pixels
+    edges = range(-L, L, length=N+1)
+    centers = range(-L + L/N, L - L/N, length=N)
+
+    # field, as a product of a function of x and a function of z
     wave = scattering(θ, n1, n2, polarization)
     (; kx, k1z, k2z, r) = wave
-    along_x = [cispi(2kx * x - 2t) for x in xs]
-    F = [real(f * g) for f in along_x, g in [along_z(z, wave) for z in zs]]
-
-    waves = heatmap(zs, xs, paint(F, -2, 2, coolwarm); yflip=false,
+    along_x = [cispi(2kx * x - 2t) for x in centers]
+    F = [real(a * b) for a in along_x, b in [along_z(z, wave) for z in centers]]
+    waves = heatmap(edges, edges, paint(F, -2, 2, coolwarm); yflip=false,
                     xlims=(-L, L), ylims=(-L, L), xlabel=tex("z/λ_0"),
                     ylabel=tex("x/λ_0"), bottom_margin=-3Plots.mm, titlefontsize=12,
                     title=tex("n_1 = $n1\\qquad\\qquad\\quad n_2 = $n2"))
     plot!([0.0, 0.0], [-L, L]; c=:black)
+
+    # arrows of the incident, reflected, and transmitted wave
     R = abs2(r)
     for (kz, power, start) in ((k1z, 1.0, -1), (-k1z, R, 0), (real(k2z), 1 - R, 0))
         power < 1e-3 && continue
@@ -215,6 +236,7 @@ let
               seriestype=:shape, c=:black, lw=0)
     end
 
+    # reflectance
     angles = 0.0:0.25:90.0
     Rs = [abs2(scattering(a, n1, n2, "s").r) for a in angles]
     Rp = [abs2(scattering(a, n1, n2, "p").r) for a in angles]
@@ -224,9 +246,12 @@ let
     legend_entry!(2.0, 12.0, 0.9, tex("R_s"); c=orange, lw=2)
     legend_entry!(2.0, 12.0, 0.7, tex("R_p"); c=blue, lw=2, ls=:dash)
     scatter!([θ], [R]; c=polarization == "s" ? orange : blue, markersize=6)
-    picture(plot(waves, curves; size=(470, 710),
+    picture(plot(waves, curves; size=(470, 690),
                  layout=grid(2, 1, heights=[0.7, 0.3])))
-end
+end;
+
+# ╔═╡ 2f8d6881-2d9f-4b8e-a31c-719be1b540e0
+figure(θ, n1, n2, polarization, t)
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1450,10 +1475,11 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╔═╡ Cell order:
 # ╟─a5c561f2-aced-429e-a66e-fbfa00600d39
 # ╟─6084de26-9136-4c80-9a1e-24c4c90f67aa
+# ╟─2f8d6881-2d9f-4b8e-a31c-719be1b540e0
+# ╟─a5c561f2-aced-429e-a66e-fbfa00600d40
 # ╠═2f8d6881-2d9f-4b8e-a31c-719be1b540ea
 # ╠═f8ddc4a5-97ae-4e1d-885a-c27de3ef109a
 # ╠═4b81c85b-39e9-40e8-8a1f-5c2d639a8021
-# ╠═4b81c85b-39e9-40e8-8a1f-5c2d639a8022
 # ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═e713ad0e-c142-43bd-8721-de61104a1d07
 # ╟─00000000-0000-0000-0000-000000000001

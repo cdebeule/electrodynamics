@@ -19,42 +19,38 @@ Click on a demonstration to open it in a new tab. The first time, this takes a f
 md"""
 ### Using a demonstration
 
-Move the sliders and the figure follows. The code is shown below the figure. You can change it and run it with Shift + Enter, and Pluto then updates everything that depends on it. The next time you start, you get the original notebooks back, and your version is in the folder `old`. To keep working on it, save it under another name.
+Move the sliders and the figure follows. Below the figure, you find what it shows, things to try, the theory, and the code. You can change the code and run it with Shift + Enter, and Pluto then updates everything that depends on it. Some of the code is hidden. Click on the eye to the left of a cell to see it.
+
+The next time you start, you get the original notebooks back, and the ones that you changed are in the folder `old`. To keep working on your own version, save it under another name.
 
 Every demonstration keeps running until you stop it. To do so, click on the Pluto logo at the top and then on the cross in front of its name.
 """
 
-# ╔═╡ 0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e08
-md"""
-The functions below make the menu. It lists every notebook in this folder that has a chapter in its first lines, together with the picture of the same name in `figures`.
-"""
-
-# ╔═╡ 0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e04
-# Title, description, and chapter of a notebook, from the lines that start with #>.
-function frontmatter(text)
-    d = Dict{String,String}()
-    for line in split(text, "\n")
-        startswith(line, "#>") && contains(line, " = ") || continue
-        name, value = split(line[4:end], " = ")
-        d[name] = strip(value, '"')
-    end
-    d
-end;
-
-# ╔═╡ 0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e05
-demonstrations = let
-    list = Dict{String,String}[]
-    for file in readdir()               # Pluto runs a notebook in its own folder
-        endswith(file, ".jl") || continue
-        d = frontmatter(read(file, String))
-        d["file"] = file
-        haskey(d, "chapter") && push!(list, d)
-    end
-    sort!(list, by=d -> parse(Int, first(split(d["chapter"], "."))))
-end;
-
 # ╔═╡ 0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e06
 begin
+    # Title, description, and chapter of a notebook, from the lines that start with #>.
+    function frontmatter(text)
+        d = Dict{String,String}()
+        for line in split(text, "\n")
+            startswith(line, "#>") && contains(line, " = ") || continue
+            name, value = split(line[4:end], " = ")
+            d[name] = strip(value, '"')
+        end
+        d
+    end
+
+    # Notebooks in this folder that have a chapter, in the order of the chapters.
+    demonstrations = let
+        list = Dict{String,String}[]
+        for file in readdir()               # Pluto runs a notebook in its own folder
+            endswith(file, ".jl") || continue
+            d = frontmatter(read(file, String))
+            d["file"] = file
+            haskey(d, "chapter") && push!(list, d)
+        end
+        sort!(list, by=d -> parse(Int, first(split(d["chapter"], "."))))
+    end
+
     # Address that opens a notebook in this folder and runs it.
     function link(file)
         address = "open?execution_allowed=true&amp;path="
@@ -104,7 +100,7 @@ begin
     end
 
     md"""
-    **Menu.** `menu` makes a card for each demonstration, which opens the notebook in Pluto.
+    **Menu.** The hidden code of this cell makes the menu. It lists every notebook in this folder that has a chapter in its first lines, together with the picture of the same name in `figures`.
     """
 end
 
@@ -131,9 +127,6 @@ project_hash = "71853c6197a6a7f222db0f1978c7cb232b87c5ee"
 # ╟─0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e01
 # ╟─0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e02
 # ╟─0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e03
-# ╟─0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e08
-# ╠═0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e05
-# ╠═0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e04
 # ╟─0b6b2a52-3c1e-4a55-9f0e-7a0f5c1d2e06
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

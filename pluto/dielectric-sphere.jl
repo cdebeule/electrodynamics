@@ -34,15 +34,32 @@ end;
 
 # ╔═╡ f5d5e96e-edb8-4348-b3c2-7aa3b8eced22
 md"""
-### Dielectric Sphere in a Uniform Electric Field
+# Dielectric Sphere in a Uniform Electric Field
 
-This notebook visualizes the field of a neutral **dielectric sphere** with radius ``R`` and dielectric constant ``\varepsilon_r`` in a uniform applied field ``E_0 \hat{\mathbf{z}}``, on the ``xz`` plane.
+This notebook visualizes the field of a neutral **dielectric sphere** in a uniform applied field ``E_0 \hat{\mathbf{z}}``. Change the dielectric constant ``\varepsilon_r`` of the sphere, or switch off the applied field.
+"""
 
-Because the configuration is axisymmetric about the ``z`` axis, the problem reduces to two scalar fields on the plane:
+# ╔═╡ f5d5e96e-edb8-4348-b3c2-7aa3b8eced23
+md"""
+### What you see
 
-- The **electric potential** ``V(x,z)``, whose level curves are the **equipotentials**.
+The **equipotentials** are shown in blue and the **field lines of** ``\mathbf{D}`` in red. There is no free charge, so these lines pass through the surface of the sphere without starting or ending there. Both inside and outside, ``\mathbf{E}`` points in the same direction as ``\mathbf{D}``.
 
-- The **stream function** ``\psi(x,z)``, whose level curves are the **field lines of** ``\mathbf{D}``. There is no free charge, so these lines pass through the surface of the sphere without starting or ending there. Both inside and outside, ``\mathbf{E}`` points in the same direction as ``\mathbf{D}``.
+The color of the surface shows the **bound charge** ``\sigma_b = \mathbf{P} \cdot \hat{\mathbf{r}}``, red for positive and blue for negative. This charge weakens the field inside the sphere.
+
+### Things to try
+
+- Increase ``\varepsilon_r``. The field inside becomes weaker, and for ``\varepsilon_r \to \infty`` it vanishes, as in a conductor.
+
+- Switch off the applied field. You then only see the field of the bound charge, which is the field of a uniformly polarized sphere. Inside, ``\mathbf{E}`` now points against ``\mathbf{D}``.
+
+### Theory
+
+The configuration is axisymmetric about the ``z`` axis, so the problem reduces to two scalar fields on the ``xz`` plane:
+
+- The **electric potential** ``V(x,z)``, whose level curves are the equipotentials.
+
+- The **stream function** ``\psi(x,z)``, whose level curves are the field lines of ``\mathbf{D}``.
 
 Each of them is the sum of the applied field and the field of the polarized sphere (the terms with ``\alpha``):
 
@@ -54,9 +71,11 @@ V = \left[ \alpha f(r) - 1 \right] E_0 z,
 f(r) = \begin{cases} 1 & r < R \\ R^3 / r^3 & r > R \end{cases}
 ```
 
-with ``\alpha = (\varepsilon_r - 1) / (\varepsilon_r + 2)`` the polarizability of the sphere in units of ``4\pi\varepsilon_0 R^3``.
+with ``R`` the radius of the sphere, and ``\alpha = (\varepsilon_r - 1) / (\varepsilon_r + 2)`` its polarizability in units of ``4\pi\varepsilon_0 R^3``.
 
-The color of the surface shows the **bound charge** ``\sigma_b = \mathbf{P} \cdot \hat{\mathbf{r}}``, red for positive and blue for negative. This charge weakens the field inside the sphere. For ``\varepsilon_r \to \infty``, the field inside vanishes, as in a conductor. If you switch off the applied field, you only see the field of the bound charge, which is the field of a uniformly polarized sphere.
+### Code
+
+The function `figure` makes the picture, with the functions that it uses below it. Change something and press Shift + Enter to see what happens. The code uses the radius ``R`` as the unit of length.
 """
 
 # ╔═╡ ff0fb333-6248-4e0d-829d-c022a50f2f65
@@ -120,7 +139,8 @@ begin
     tex(formula) = "\$" * formula * "\$"
 
     md"""
-    **Slider and picture.** `Slider` lets you choose a value, and `picture` shows a plot quickly enough to follow it. $(HTML("<style>
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, and `tex` writes a formula in a plot. Click on the eye to the left to see their code. $(HTML("<style>
+    pluto-output h1 { font-size: 1.7rem }
     pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
     bond input { vertical-align: middle }
     bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
@@ -130,31 +150,40 @@ end
 
 # ╔═╡ 31a4d05b-5867-4ed6-a532-5aa033b066dd
 md"""
-dielectric constant ``\varepsilon_r`` $(@bind εr Slider([1:0.5:5; 6:10; 20; 50; 100; 1000], 4.0)) \
-applied field $(@bind applied CheckBox(true))
+dielectric constant ``\varepsilon_r`` $(@bind εr Slider([1:0.5:5; 6:10; 20; 50; 100; 1000], 4.0)) ``\quad`` applied field $(@bind applied CheckBox(true))
 """
 
 # ╔═╡ 6d516cfd-a8fb-41ab-b474-96bbce7bb8aa
-let
+function figure(εr, applied)
     xs = zs = range(-2.5, 2.5, length=150)
     α = (εr - 1) / (εr + 2)
-    V = [potential(x, z, α, applied) for x in xs, z in zs]
-    ψ = [stream(x, z, α, applied) for x in xs, z in zs]
+    E0 = applied ? 1 : 0
+    V = [potential(x, z, α, E0) for x in xs, z in zs]
+    ψ = [stream(x, z, α, E0) for x in xs, z in zs]
+    E = round(E0 - α, digits=2)             # inside the sphere
+
+    # the sphere, the equipotentials, and the field lines
     θ = range(0, 2π, length=181)
     z, x = cos.(θ), sin.(θ)
-    E = round(applied - α, digits=2)
-
-    plot(z, x; seriestype=:shape, c=:gray92, lw=0, clims=(-3.2, 3.2),
-         size=(560, 600), aspect_ratio=:equal, xlims=(-2.5, 2.5), ylims=(-2.5, 2.5),
+    plot(z, x; seriestype=:shape, c=:gray92, lw=0, size=(560, 600),
+         aspect_ratio=:equal, xlims=(-2.5, 2.5), ylims=(-2.5, 2.5),
          xlabel=tex("z/R"), ylabel=tex("x/R"), legend=:outertop, legend_columns=2,
          title=tex("E_z = {$E}\\, E_0\\;\\mathrm{inside}"), titlefontsize=14)
     contour!(zs, xs, V; levels=-3:0.2:3, c=blue)
     contour!(zs, xs, ψ; levels=[(0.2k - 0.1)^2 / 2 for k in 1:13], c=red)
-    plot!(z, x; line_z=3.2α * z, c=:coolwarm, lw=7)
+
+    # bound charge on the surface
+    colors = cgrad(:coolwarm)[(1 .+ α .* z) ./ 2]
+    plot!(z, x; c=colors, lw=7)
+
+    # legend
     plot!([NaN], [NaN]; c=blue, label=tex("\\;V(x,z)\\qquad"))
     plot!([NaN], [NaN]; c=red, label=tex("\\;ψ(x,z)"))
     picture(current())
-end
+end;
+
+# ╔═╡ 6d516cfd-a8fb-41ab-b474-96bbce7bb8a0
+figure(εr, applied)
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1378,10 +1407,12 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╔═╡ Cell order:
 # ╟─f5d5e96e-edb8-4348-b3c2-7aa3b8eced22
 # ╟─31a4d05b-5867-4ed6-a532-5aa033b066dd
+# ╟─6d516cfd-a8fb-41ab-b474-96bbce7bb8a0
+# ╟─f5d5e96e-edb8-4348-b3c2-7aa3b8eced23
 # ╠═6d516cfd-a8fb-41ab-b474-96bbce7bb8aa
-# ╠═ff0fb333-6248-4e0d-829d-c022a50f2f65
 # ╠═c8604476-2c82-4e67-a8eb-4e925ace3714
 # ╠═47f2c677-5351-4160-9758-03876314021c
+# ╠═ff0fb333-6248-4e0d-829d-c022a50f2f65
 # ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═aa757522-1cc2-4ac7-bda7-e8e00cd11312
 # ╟─00000000-0000-0000-0000-000000000001

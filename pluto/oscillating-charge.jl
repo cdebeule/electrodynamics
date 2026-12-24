@@ -26,78 +26,104 @@ begin
     using Plots
     using AbstractPlutoDingetjes: Bonds
 
-    coolwarm = cgrad(:coolwarm)[range(0, 1, length=256)]
+    coolwarm = [RGB{Float32}(c) for c in cgrad(:coolwarm)[0:1/255:1]]
     default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
             tickfontsize=10, guidefontsize=14, overwrite_figure=false)
-    no_ticks = (Float64[], String[])        # `false` takes a second to compile
+    no_ticks = (Float64[], String[])
 end;
 
 # ╔═╡ 1284cc4f-851f-41dc-b225-22e578a19e56
 md"""
-### Radiation of an Oscillating Charge
+# Radiation of an Oscillating Charge
 
-This notebook visualizes the electric field of a **point charge** that oscillates along the ``z`` axis, with position ``w(t) = (v_0/\omega) \sin(\omega t)`` and largest speed ``v_0 < c``.
+This notebook visualizes the electric field of a **point charge** that oscillates along the ``z`` axis. Change its largest speed ``v_0``, and press play to watch the waves travel outward.
+"""
 
-Changes in the field travel at the speed of light. The field at ``\mathbf{r}`` therefore depends on the motion of the charge at an earlier time, the **retarded time** ``t_r``:
-
-```math
-t_r = t - \frac{|\mathbf{r} - w(t_r) \hat{\mathbf{z}}|}{c}
-```
+# ╔═╡ 1284cc4f-851f-41dc-b225-22e578a19e57
+md"""
+### What you see
 
 - The **electric field lines** are shown in black. When the charge moves back and forth, it bends the field lines, and these bends travel outward at the speed of light.
 
-- The **radiation field** ``E_\theta`` is shown in color, red where it points up and blue where it points down. It falls off as ``1/r``, so we multiply it by ``r`` to see the wave equally well at any distance.
+- The **radiation field** ``E_\theta`` is shown in color, red where it points up and blue where it points down. It becomes weaker with the distance ``R`` that the light has traveled, so we multiply it by ``R`` to see the wave equally well everywhere.
 
 The lower plot shows the radiation field on the ``x`` axis. Its amplitude falls off as ``1/r`` (dashed), while the Coulomb field of the charge falls off as ``1/r^2``. Far from the charge, only the radiation is left.
 
-A charge does not radiate along the direction of its acceleration, here the ``z`` axis. When ``v_0`` approaches ``c``, the charge radiates in short pulses, mostly at small angles to the direction in which it moves.
-"""
+### Things to try
 
-# ╔═╡ aa74f064-b14a-4c25-b810-51496f526b17
-md"""
-The functions below use units where the wavelength and the period of the oscillation are 1, so that ``c = 1`` and ``\omega = 2\pi``.
+- Compare the directions at a small ``v_0``. The charge does not radiate along the direction of its acceleration, here the ``z`` axis.
 
-A field line does not need the retarded time. The point of a line that left the charge at time ``t_r`` has since moved away from ``w(t_r)`` at the speed of light, in a straight line. In the rest frame of the charge at time ``t_r``, this straight line has the same direction for every point of the field line.
+- Increase ``v_0``. Close to the speed of light, the charge radiates in short pulses, mostly at small angles to the direction in which it moves.
+
+### Theory
+
+The charge has position ``w(t) = (v_0/\omega) \sin(\omega t)`` along the ``z`` axis. Changes in the field travel at the speed of light, so the field at a point depends on the motion of the charge at an earlier time, the **retarded time** ``t_r``. All points with the same ``t_r`` lie on a circle around ``w(t_r)``, with a radius ``R = c(t - t_r)`` that grows at the speed of light. The radiation field on this circle is
+
+```math
+E_\theta = \frac{q}{4\pi\varepsilon_0} \frac{a}{c^2 R} \frac{\sin\theta}{\left( 1 - \frac{v}{c} \cos\theta \right)^3}
+```
+
+with ``v`` and ``a`` the velocity and acceleration of the charge at the time ``t_r``, and ``\theta`` the angle with the ``z`` axis, seen from ``w(t_r)``.
+
+The field lines also follow from these circles. In the rest frame of the charge at the time ``t_r``, a field line leaves the charge at the same angle ``\alpha`` for every ``t_r``. In our frame, this gives the angle ``\theta`` at which the line crosses the circle.
+
+### Code
+
+The function `figure` makes the picture, with the functions that it uses below it. Change something and press Shift + Enter to see what happens. In the code, the wavelength and the period of the oscillation are 1, so that ``c = 1`` and ``\omega = 2\pi``.
 """
 
 # ╔═╡ 233e8e46-d142-4f05-aee2-cd61052775e3
-# Position, velocity, and acceleration of the charge along z.
+# Position, velocity, and acceleration of the charge along z, with the
+# acceleration in units of its largest value.
 function charge(t, v0)
     s, c = sincospi(2t)
-    (w = v0 * s / 2π, v = v0 * c, a = -2π * v0 * s)
-end;
-
-# ╔═╡ c885557e-302d-4811-926a-851dfa6c4a05
-# Solve for the retarded time with Newton's method.
-function retarded_time(x, z, t, v0)
-    r = sqrt(x^2 + z^2)
-    tr = t - r + z / r * charge(t - r, v0).w        # good first guess
-    for _ in 1:20
-        (; w, v) = charge(tr, v0)
-        R = sqrt(x^2 + (z - w)^2)
-        step = (tr - t + R) / (1 - v * (z - w) / R)
-        tr -= step
-        abs(step) < 1e-4 && break
-    end
-    tr
+    (w = v0 * s / 2π, v = v0 * c, a = -s)
 end;
 
 # ╔═╡ 76c2bc5b-d0a0-4625-bf9e-5e71360d1e25
-# Radiation field -r Eθ, in units of its largest value for small v0.
-function radiation(x, z, t, v0)
-    (; w, v, a) = charge(retarded_time(x, z, t, v0), v0)
-    R = sqrt(x^2 + (z - w)^2)
-    -a * x * (x^2 + z * (z - w)) / (R - v * (z - w))^3 / (2π * v0)
+# Radiation field R Eθ, in units of its largest value for small v0.
+radiation(v, a, sinθ, cosθ) = a * sinθ / (1 - v * cosθ)^3;
+
+# ╔═╡ c885557e-302d-4811-926a-851dfa6c4a05
+# Colors of N by N pixels for the radiation field. We go along the circles of
+# light in steps of half a pixel, and each pixel gets the average color of the
+# points in it. Where the field is strong, the circles lie close together, so the
+# picture stays sharp close to the speed of light.
+function paint_waves(t, v0, L, N, colors)
+    h = 2L / N                                      # size of a pixel
+    total = fill(zero(colors[1]), N, N ÷ 2)         # only for x > 0
+    weight = zeros(Float32, N, N ÷ 2)
+    for R in h/4:h/2:1.5L
+        (; w, v, a) = charge(t - R, v0)
+        steps = ceil(Int, 2.2π * R / h)
+        direction, turn = cispi(0.5 / steps), cispi(1 / steps)
+        for _ in 1:steps
+            cosθ, sinθ = reim(direction)
+            i = 1 + floor(Int, (w + R * cosθ + L) / h)
+            j = 1 + floor(Int, R * sinθ / h)
+            if 1 ≤ i ≤ N && j ≤ N ÷ 2
+                E = clamp(radiation(v, a, sinθ, cosθ), -1.5, 1.5)
+                area = Float32(1 - v * cosθ)        # that this point stands for
+                k = round(Int, 128.5 - 85E)         # color, from 1 to 256
+                total[i, j] += area * colors[k]
+                weight[i, j] += area
+            end
+            direction *= turn
+        end
+    end
+    half = [color / area for (color, area) in zip(total, weight)]
+    [half[:, end:-1:1] half]
 end;
 
 # ╔═╡ 1cee17a6-0364-46e3-b832-a1c245a2a928
-# Field line that leaves the charge at an angle α (degrees) in its rest frame.
+# Field line at an angle α (in degrees) in the rest frame of the charge.
 function field_line(α, t, v0, L)
     line = [(NaN, NaN)]                             # NaN separates the lines
-    for R in range(0, L, length=300)                # R = c (t - tr)
+    for R in 0:0.004:L
         (; w, v) = charge(t - R, v0)
-        n = (sqrt(1 - v^2) * sind(α), cosd(α) + v) ./ (1 + v * cosd(α)) # direction
-        push!(line, (R * n[1], w + R * n[2]))
+        sinθ, cosθ = (sqrt(1 - v^2) * sind(α), cosd(α) + v) ./ (1 + v * cosd(α))
+        point = (R * sinθ, w + R * cosθ)
+        hypot((point .- line[end])...) < 0.015 || push!(line, point)
     end
     line
 end;
@@ -166,14 +192,6 @@ begin
     # Formula in the labels of a plot.
     tex(formula) = "\$" * formula * "\$"
 
-    # Color map of `F`: the colors from `low` to `high` for the values at the corners of the
-    # pixels. A pixel gets the average color of its corners, which makes sharp fronts smooth.
-    function paint(F, low, high, colors)
-        C = [colors[round(Int, clamp(1 + 255 * (f - low) / (high - low), 1, 256))] for f in F]
-        m, n = size(F) .- 1
-        [(C[i, j] + C[i+1, j] + C[i, j+1] + C[i+1, j+1]) / 4 for i in 1:m, j in 1:n]
-    end
-
     # Color scale between two numbers, to use in a text.
     function color_scale(low, high, colors)
         steps = join(["rgb($(255c.r), $(255c.g), $(255c.b))" for c in colors[1:15:256]], ", ")
@@ -186,7 +204,8 @@ begin
         series_annotations=[text(""), text(" " * label, size, :left)], style...)
 
     md"""
-    **Slider and picture.** `Slider` lets you choose a value, and `picture` shows a plot quickly enough to follow it. `paint` makes the color map. $(HTML("<style>
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, and `legend_entry!` adds a line to the legend. Click on the eye to the left to see their code. $(HTML("<style>
+    pluto-output h1 { font-size: 1.7rem }
     pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
     bond input { vertical-align: middle }
     bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
@@ -197,36 +216,44 @@ end
 
 # ╔═╡ 15f416c3-3c1f-4e6f-9785-9338145e7acb
 md"""
-largest speed ``v_0/c`` $(@bind v0 Slider(0.05:0.05:0.9, 0.2)) \
-time ``\omega t / 2\pi`` $(@bind t Slider(0:0.01:1, 0.1; play=4))
-
-``-r E_\theta``: $(color_scale(-1.5, 1.5, coolwarm)) ``\quad`` lines: electric field lines
+largest speed ``v_0/c`` $(@bind v0 Slider(0.05:0.05:0.9, 0.2)) ``\quad`` time ``\omega t / 2\pi`` $(@bind t Slider(0:0.01:1, 0.1; play=4)) \
+``-R E_\theta`` $(color_scale(-1.5, 1.5, coolwarm)) ``\quad`` black: electric field lines
 """
 
 # ╔═╡ f3b427db-ff32-45a3-8054-7c946116efd9
-let
+function figure(t, v0)
     L = 2.5                                 # in units of the wavelength
-    zs, xs = range(-L, L, length=301), range(1e-6, L, length=151)
-    E = [radiation(x, z, t, v0) for z in zs, x in xs]
-    E = [E[:, end:-1:2] E]                  # the field is the same at -x
-
-    waves = heatmap(zs, zs, paint(E, -1.5, 1.5, coolwarm); yflip=false,
+    N = 580                                 # number of pixels
+    edges = range(-L, L, length=N+1)
+    waves = heatmap(edges, edges, paint_waves(t, v0, L, N, coolwarm); yflip=false,
                     xlims=(-L, L), ylims=(-L, L), xticks=no_ticks,
                     ylabel=tex("z/λ"))
     lines = [field_line(α, t, v0, 1.6L) for α in 11.25:22.5:360]
     plot!(reduce(vcat, lines); c=:black, lw=1)
     scatter!([0.0], [charge(t, v0).w]; c=:black, markersize=6)
 
-    x = [range(-L, -0.2, length=300); NaN; range(0.2, L, length=300)]
-    profile = plot(x, [radiation(abs(x), 0, t, v0) / abs(x) for x in x]; c=:black,
-                   lw=2, xlims=(-L, L), ylims=(-3.0, 3.0), xlabel=tex("x/λ"))
-    plot!(x, [1 / abs(x) for x in x]; c=:gray, ls=:dash)
-    plot!(x, [-1 / abs(x) for x in x]; c=:gray, ls=:dash)
+    # radiation field on the x axis
+    x, E = Float64[], Float64[]
+    for R in 0.2:0.01:1.1L
+        (; w, v, a) = charge(t - R, v0)
+        cosθ = -w / R
+        sinθ = sqrt(1 - cosθ^2)
+        push!(x, R * sinθ)
+        push!(E, radiation(v, a, sinθ, cosθ) / R)
+    end
+    x, E = [-reverse(x); NaN; x], [reverse(E); NaN; E]      # the same at -x
+    profile = plot(x, -E; c=:black, lw=2, xlims=(-L, L), ylims=(-3.0, 3.0),
+                   xlabel=tex("x/λ"))
+    plot!(x, [1 / abs(xi) for xi in x]; c=:gray, ls=:dash)
+    plot!(x, [-1 / abs(xi) for xi in x]; c=:gray, ls=:dash)
     legend_entry!(-2.42, -1.97, 2.4, tex("-E_θ"); c=:black, lw=2)
     legend_entry!(-2.42, -1.97, -2.4, tex("∝\\,1/r"); c=:gray, ls=:dash)
-    picture(plot(waves, profile; size=(470, 680),
-                 layout=grid(2, 1, heights=[0.67, 0.33])))
-end
+    picture(plot(waves, profile; size=(470, 665),
+                 layout=grid(2, 1, heights=[0.685, 0.315])))
+end;
+
+# ╔═╡ f3b427db-ff32-45a3-8054-7c946116efd0
+figure(t, v0)
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1450,11 +1477,12 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╔═╡ Cell order:
 # ╟─1284cc4f-851f-41dc-b225-22e578a19e56
 # ╟─15f416c3-3c1f-4e6f-9785-9338145e7acb
+# ╟─f3b427db-ff32-45a3-8054-7c946116efd0
+# ╟─1284cc4f-851f-41dc-b225-22e578a19e57
 # ╠═f3b427db-ff32-45a3-8054-7c946116efd9
-# ╟─aa74f064-b14a-4c25-b810-51496f526b17
 # ╠═233e8e46-d142-4f05-aee2-cd61052775e3
-# ╠═c885557e-302d-4811-926a-851dfa6c4a05
 # ╠═76c2bc5b-d0a0-4625-bf9e-5e71360d1e25
+# ╠═c885557e-302d-4811-926a-851dfa6c4a05
 # ╠═1cee17a6-0364-46e3-b832-a1c245a2a928
 # ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═794d12db-130c-4893-9774-ec0252995760

@@ -40,6 +40,8 @@ The notebooks are saved in the folder `electrodynamics` in your home folder, and
 
 ## Demonstrations
 
+Every notebook starts with an interactive figure. Below it, you find what the figure shows, things to try, the theory, and the code.
+
 <table>
 <tr>
 <td width="50%"><a href="pluto/two-charges-field.jl"><img src="figures/two-charges-field.png" width="150" align="left" alt="Field lines and equipotentials of two opposite charges"></a>2. Electrostatics 1<br><b><a href="pluto/two-charges-field.jl">Equipotentials and Field Lines of Two Point Charges</a></b><br>Move two point charges and see how their equipotentials and field lines change.</td>
@@ -50,7 +52,7 @@ The notebooks are saved in the folder `electrodynamics` in your home folder, and
 <td><a href="pluto/current-loops.jl"><img src="figures/current-loops.png" width="150" align="left" alt="Magnetic field lines of a Helmholtz coil"></a>5. Magnetostatics<br><b><a href="pluto/current-loops.jl">Magnetic Field of Two Current Loops</a></b><br>Move two current loops apart and find the uniform field of a Helmholtz coil.</td>
 </tr>
 <tr>
-<td><a href="pluto/switching-on-current.jl"><img src="figures/switching-on-current.png" width="150" align="left" alt="Expanding field around a wire"></a>7. Electrodynamics<br><b><a href="pluto/switching-on-current.jl">Switching on a Current in a Long Wire</a></b><br>Watch the field of a wire build up at the speed of light, and compare it with the quasistatic approximation.</td>
+<td><a href="pluto/switching-on-current.jl"><img src="figures/switching-on-current.png" width="150" align="left" alt="Expanding electric and magnetic field around a wire"></a>7. Electrodynamics<br><b><a href="pluto/switching-on-current.jl">Switching on a Current in a Long Wire</a></b><br>Watch the field of a wire build up at the speed of light, and compare it with the quasistatic approximation.</td>
 <td><a href="pluto/stress-tensor.jl"><img src="figures/stress-tensor.png" width="150" align="left" alt="Force on a plane between two charges"></a>8. Conservation Laws<br><b><a href="pluto/stress-tensor.jl">Maxwell Stress Tensor of Two Point Charges</a></b><br>Put a plane between two charges and read off the force between them from the field on the plane.</td>
 </tr>
 <tr>

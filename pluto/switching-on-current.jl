@@ -27,21 +27,37 @@ begin
     using AbstractPlutoDingetjes: Bonds
 
     blue = RGB(0.23, 0.30, 0.75)
-    blues = range(RGB(1, 1, 1), blue, length=256)
+    white = RGB(1.0, 1.0, 1.0)
+    blues = [RGB{Plots.Colors.N0f8}(c) for c in range(white, blue, length=256)]
     default(framestyle=:box, grid=false, lw=1.5, colorbar=false, label=false,
             tickfontsize=10, guidefontsize=14, overwrite_figure=false)
-    no_ticks = (Float64[], String[])        # `false` takes a second to compile
+    no_ticks = (Float64[], String[])
 end;
 
 # ╔═╡ 88c82f17-af46-4aed-9c6a-d17723d6bdcd
 md"""
-### Switching on a Current in a Long Wire
+# Switching on a Current in a Long Wire
 
-This notebook visualizes the electromagnetic field of a **long wire** along the ``z`` axis whose current is switched on: it grows linearly from zero to ``I_0`` in a time ``T``, and then stays constant.
+This notebook visualizes the electromagnetic field of a **long wire** along the ``z`` axis whose current is switched on: it grows linearly from zero to ``I_0`` in a time ``T``, and then stays constant. Press play to watch the field spread.
+"""
 
-In the **quasistatic approximation**, the magnetic field ``B = \mu_0 I(t) / 2\pi s`` follows the current at each instant. This cannot be exact, because a change in the current is only felt at a distance ``s`` after a time ``s/c``. We find the exact fields in two steps.
+# ╔═╡ 88c82f17-af46-4aed-9c6a-d17723d6bdce
+md"""
+### What you see
 
-First, consider a current ``I_0 t / T`` that starts at ``t = 0`` and keeps growing. Its fields vanish for ``s > ct``, while for ``s < ct``
+The upper plot shows a cross section of the wire, with the current ``I`` toward us (•). The **magnetic field lines** are circles around the wire. The **electric field** is shown in blue. It points away from us, against the growing current.
+
+The lower plot shows the components of both fields on the ``x`` axis. The magnetic field ``B_y`` changes sign at the wire, because it points up on the right and down on the left. The dashed line is the magnetic field in the **quasistatic approximation**, ``B = \mu_0 I(t) / 2\pi s``, which follows the current at each instant.
+
+### Things to try
+
+- Press play. The field spreads at the speed of light, so it is exactly zero for ``s > ct``. The quasistatic approximation misses this, but it works well close to the wire.
+
+- Make the switching time ``T`` short. Far away, the field is then a short pulse with ``|E| \approx c|B|`` that travels outward, and leaves the static magnetic field of the current ``I_0`` behind.
+
+### Theory
+
+We find the fields in two steps. First, consider a current ``I_0 t / T`` that starts at ``t = 0`` and keeps growing. A change in the current is only felt at a distance ``s`` after a time ``s/c``, so its fields vanish for ``s > ct``. For ``s < ct``, they are
 
 ```math
 \mathbf{E}(s,t) = -\frac{\mu_0 I_0}{2\pi T} \ln\left( \frac{ct + \sqrt{c^2t^2 - s^2}}{s} \right) \hat{\mathbf{z}},
@@ -51,12 +67,14 @@ First, consider a current ``I_0 t / T`` that starts at ``t = 0`` and keeps growi
 
 Our current stops growing at ``t = T``. It is the difference of two currents that keep growing: one that starts at ``t = 0``, and one that starts at ``t = T``. After ``t = T``, both grow equally fast, so their difference stays constant. Because Maxwell's equations are linear, our fields are the same difference: ``\mathbf{E}(s,t) - \mathbf{E}(s,t-T)`` and ``\mathbf{B}(s,t) - \mathbf{B}(s,t-T)``.
 
-The upper plot shows the strength of the **electric field** in color, together with the **magnetic field lines**. The electric field points along ``-\hat{\mathbf{z}}``, against the growing current. The lower plot shows both fields on the ``x`` axis. Near the wire, the magnetic field is close to the quasistatic approximation (dashed). Far away, the field is a pulse with ``E \approx cB`` that travels outward at the speed of light and leaves the static magnetic field of the current ``I_0`` behind.
+### Code
+
+The function `figure` makes the picture, with the functions that it uses below it. Change something and press Shift + Enter to see what happens. The code uses units where ``c = 1`` and ``\mu_0 I_0 / 2\pi = 1``.
 """
 
 # ╔═╡ ad8f2657-4e0b-4171-a770-b4fb0ce78ddf
 md"""
-The functions below give the fields of the current that keeps growing, multiplied by ``T``, in units where ``c = 1`` and ``\mu_0 I_0 / 2\pi = 1``. The **vector potential** ``A_z`` is used to choose the field lines: the magnetic flux between two circles is the difference of ``A_z``, so circles at equal steps of ``A_z`` have the same flux between them.
+Fields of the current that keeps growing, multiplied by ``T``:
 """
 
 # ╔═╡ 277c7e5a-fc00-4fe6-8f18-3d38840bfb30
@@ -65,13 +83,20 @@ E(s, t) = s < t ? -log((t + sqrt(t^2 - s^2)) / s) : 0.0;
 # ╔═╡ 24a1f658-31f2-4d3d-bc16-6e74fbc9c734
 B(s, t) = s < t ? sqrt(t^2 - s^2) / s : 0.0;
 
-# ╔═╡ 1ca1a55d-4dac-4fb5-a369-ddfab12353de
-A(s, t) = s < t ? t * log((t + sqrt(t^2 - s^2)) / s) - sqrt(t^2 - s^2) : 0.0;
-
 # ╔═╡ 4bacda67-eb66-4e7e-8962-678d4f6ea75a
 # Field f of the current that stops growing at T: the difference of two that
 # keep growing.
 switched(f, s, t, T) = (f(s, t) - f(s, t - T)) / T;
+
+# ╔═╡ 1ca1a55d-4dac-4fb5-a369-ddfab12353de
+# Radii of circles with the same magnetic flux between neighbors, from the outside
+# in. The flux between two circles is the difference of the vector potential A_z.
+function flux_circles(t, T, L)
+    A(s, t) = s < t ? t * log((t + sqrt(t^2 - s^2)) / s) - sqrt(t^2 - s^2) : 0.0
+    s = [exp(x) for x in range(log(0.02), log(L), length=5000)]
+    Az = [switched(A, r, t, T) for r in s]
+    [s[searchsortedlast(Az, a, rev=true)] for a in 0.1:0.2:Az[1]]
+end;
 
 # ╔═╡ 3c4d89f8-1680-49c0-bc37-5009a9e749e7
 begin
@@ -137,13 +162,9 @@ begin
     # Formula in the labels of a plot.
     tex(formula) = "\$" * formula * "\$"
 
-    # Color map of `F`: the colors from `low` to `high` for the values at the corners of the
-    # pixels. A pixel gets the average color of its corners, which makes sharp fronts smooth.
-    function paint(F, low, high, colors)
-        C = [colors[round(Int, clamp(1 + 255 * (f - low) / (high - low), 1, 256))] for f in F]
-        m, n = size(F) .- 1
-        [(C[i, j] + C[i+1, j] + C[i, j+1] + C[i+1, j+1]) / 4 for i in 1:m, j in 1:n]
-    end
+    # Color for every value in `F`: the first color at `low`, and the last at `high`.
+    paint(F, low, high, colors) =
+        [colors[round(Int, 1 + 255 * clamp((f - low) / (high - low), 0, 1))] for f in F]
 
     # Color scale between two numbers, to use in a text.
     function color_scale(low, high, colors)
@@ -157,7 +178,8 @@ begin
         series_annotations=[text(""), text(" " * label, size, :left)], style...)
 
     md"""
-    **Slider and picture.** `Slider` lets you choose a value, and `picture` shows a plot quickly enough to follow it. `paint` makes the color map. $(HTML("<style>
+    **Helper functions.** `Slider` lets you choose a value, `picture` shows a plot quickly enough to follow the sliders, `tex` writes a formula in a plot, `paint` turns values into colors, and `legend_entry!` adds a line to the legend. Click on the eye to the left to see their code. $(HTML("<style>
+    pluto-output h1 { font-size: 1.7rem }
     pluto-output p, pluto-output li { text-align: justify; hyphens: auto }
     bond input { vertical-align: middle }
     bond output { display: inline-block; min-width: 2.2em; font: 15px system-ui }
@@ -168,50 +190,60 @@ end
 
 # ╔═╡ c655a28d-1c56-4f97-a2e8-bc13227039fd
 md"""
-time ``ct`` (m) $(@bind t Slider(0:0.1:14, 6.0; play=4)) \
-switching time ``cT`` (m) $(@bind T Slider(0.5:0.5:6, 1.0))
-
-``E/c``: $(color_scale(0, 1, blues)) ``\quad`` circles: magnetic field lines
+time ``ct`` (m) $(@bind t Slider(0:0.1:14, 6.0; play=4)) ``\quad`` switching time ``cT`` (m) $(@bind T Slider(0.5:0.5:6, 1.0)) \
+``-E_z/c`` $(color_scale(0, 1, blues)) ``\quad`` circles: magnetic field lines
 """
 
 # ╔═╡ 973ab7a7-0390-461a-a5d1-11dd0c25f1a8
-let
+function figure(t, T)
     L = 10.0
-    xs = range(-L, L, length=300)           # even, so no point lies on the wire
-    s = range(0.02, 1.5L, length=1000)      # distance to the wire
-    field = [abs(switched(E, hypot(x, y), t, T)) for y in xs, x in xs]
 
-    # field lines are circles, with the same magnetic flux between neighbors
-    As = [switched(A, s, t, T) for s in s]
-    circles = [(NaN, NaN)]                  # NaN separates the circles
-    for a in 0.1:0.2:As[1]
-        r = s[searchsortedlast(As, a, rev=true)]
-        for φ in range(0, 2π, length=121)
-            push!(circles, (r * cos(φ), r * sin(φ)))
-        end
-        push!(circles, (NaN, NaN))
-    end
-
-    fields = heatmap(xs, xs, paint(field, 0, 1, blues); yflip=false,
-                     xlims=(-L, L), ylims=(-L, L), xticks=no_ticks,
+    # The electric field only depends on the distance to the wire, so we need one
+    # color for each ring with a width of half a pixel.
+    N = 580                                 # number of pixels
+    h = 2L / N                              # and their size
+    rings = paint([-switched(E, s, t, T) for s in h/4:h/2:1.5L], 0, 1, blues)
+    centers = -L+h/2:h:L
+    colors = [rings[ceil(Int, 2hypot(x, y) / h)] for y in centers, x in centers]
+    edges = range(-L, L, length=N+1)
+    fields = heatmap(edges, edges, colors; yflip=false, xlims=(-L, L),
+                     ylims=(-L, L), xticks=no_ticks,
                      ylabel=tex("y\\;(\\mathrm{m})"))
-    plot!(circles; c=:black, lw=0.8)
 
-    x = [-reverse(s); s]
+    # magnetic field lines, with arrows on every third one, and the wire
+    radii = flux_circles(t, T, 1.5L)
+    circles = [k == 0 ? (NaN, NaN) : (r * cospi(k / 60), r * sinpi(k / 60))
+               for r in radii for k in 0:121]           # NaN separates the circles
+    plot!([(NaN, NaN); circles]; c=:black, lw=0.8)
+    marked = [r for r in radii[1:3:end] if r > 1]
+    scatter!(marked, zero(marked); c=:black, marker=(:utriangle, 5))
+    scatter!(-marked, zero(marked); c=:black, marker=(:dtriangle, 5))
+    scatter!([0.0], [0.0]; c=:orange, marker=(:circle, 8))
+    scatter!([0.0], [0.0]; c=:black, marker=(:circle, 2))
+
+    # fields on the x axis
+    s = range(0.02, L, length=400)
+    x = [-reverse(s); NaN; s]
+    By = [switched(B, r, t, T) for r in s]
+    Ez = [switched(E, r, t, T) for r in s]
     I = clamp(t / T, 0, 1)
-    profile = plot(x, [abs(switched(E, abs(x), t, T)) for x in x]; c=blue, lw=2,
-                   fill=(0, 0.15), xlims=(-L, L), ylims=(0.0, 1.6),
+    profile = plot(x, [reverse(Ez); NaN; Ez]; c=blue, lw=2, fill=(0, 0.15),
+                   xlims=(-L, L), ylims=(-1.4, 1.4),
                    xlabel=tex("x\\;(\\mathrm{m})"),
                    ylabel=tex("\\mathrm{field}\\;(μ_0 I_0 / 2π\\,\\mathrm{m})"))
-    plot!(x, [I / abs(x) for x in x]; c=:gray, ls=:dash, lw=2)
-    plot!(x, [switched(B, abs(x), t, T) for x in x]; c=:black, lw=2)
-    legend_entry!(-9.7, -7.9, 1.42, tex("B"); c=:black, lw=2)
-    legend_entry!(-9.7, -7.9, 1.18, tex("B\\;\\mathrm{quasistatic}");
+    plot!([-L, L], [0.0, 0.0]; c=:gray, lw=1)
+    plot!(x, [I / xi for xi in x]; c=:gray, ls=:dash, lw=2)
+    plot!(x, [-reverse(By); NaN; By]; c=:black, lw=2)
+    legend_entry!(-9.7, -7.9, 1.13, tex("B_y"); c=:black, lw=2)
+    legend_entry!(-9.7, -7.9, 0.72, tex("B_y\\;\\mathrm{quasistatic}");
                   c=:gray, lw=2, ls=:dash)
-    legend_entry!(-9.7, -7.9, 0.94, tex("E/c"); c=blue, lw=2)
-    picture(plot(fields, profile; size=(470, 670),
+    legend_entry!(-9.7, -7.9, 0.31, tex("E_z/c"); c=blue, lw=2)
+    picture(plot(fields, profile; size=(470, 660),
                  layout=grid(2, 1, heights=[0.67, 0.33])))
-end
+end;
+
+# ╔═╡ 973ab7a7-0390-461a-a5d1-11dd0c25f1a0
+figure(t, T)
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1435,12 +1467,14 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╔═╡ Cell order:
 # ╟─88c82f17-af46-4aed-9c6a-d17723d6bdcd
 # ╟─c655a28d-1c56-4f97-a2e8-bc13227039fd
+# ╟─973ab7a7-0390-461a-a5d1-11dd0c25f1a0
+# ╟─88c82f17-af46-4aed-9c6a-d17723d6bdce
 # ╠═973ab7a7-0390-461a-a5d1-11dd0c25f1a8
 # ╟─ad8f2657-4e0b-4171-a770-b4fb0ce78ddf
 # ╠═277c7e5a-fc00-4fe6-8f18-3d38840bfb30
 # ╠═24a1f658-31f2-4d3d-bc16-6e74fbc9c734
-# ╠═1ca1a55d-4dac-4fb5-a369-ddfab12353de
 # ╠═4bacda67-eb66-4e7e-8962-678d4f6ea75a
+# ╠═1ca1a55d-4dac-4fb5-a369-ddfab12353de
 # ╟─3c4d89f8-1680-49c0-bc37-5009a9e749e7
 # ╠═9b2b74f6-ed37-4aa7-a3df-5c5cf64fc65f
 # ╟─00000000-0000-0000-0000-000000000001
