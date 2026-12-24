@@ -45,9 +45,9 @@ md"""
 
 - The **electric field lines** are shown in black. When the charge moves back and forth, it bends the field lines, and these bends travel outward at the speed of light.
 
-- The **radiation field** ``E_\theta`` is shown in color, red where it points up and blue where it points down. It becomes weaker with the distance ``R`` that the light has traveled, so we multiply it by ``R`` to see the wave equally well everywhere.
+- The **radiation field** ``E_\theta`` is shown in color, red where it is positive and blue where it is negative. On the ``x`` axis, a positive ``E_\theta`` points down. The field becomes weaker with the distance ``R`` that the light has traveled, so we multiply it by ``R`` to see the wave equally well everywhere.
 
-The lower plot shows the radiation field on the ``x`` axis. Its amplitude falls off as ``1/r`` (dashed), while the Coulomb field of the charge falls off as ``1/r^2``. Far from the charge, only the radiation is left.
+The lower plot shows the radiation field on the ``x`` axis. Its amplitude falls off as ``1/r`` (dashed), while the Coulomb field of the charge falls off as ``1/r^2``. Far from the charge, only the radiation is left. We leave out the **near zone** ``|x| < \lambda/2\pi`` (gray). The charge moves inside it, and its Coulomb field is usually the stronger one there.
 
 ### Things to try
 
@@ -104,7 +104,7 @@ function paint_waves(t, v0, L, N, colors)
             if 1 ≤ i ≤ N && j ≤ N ÷ 2
                 E = clamp(radiation(v, a, sinθ, cosθ), -1.5, 1.5)
                 area = Float32(1 - v * cosθ)        # that this point stands for
-                k = round(Int, 128.5 - 85E)         # color, from 1 to 256
+                k = round(Int, 128.5 + 85E)         # color, from 1 to 256
                 total[i, j] += area * colors[k]
                 weight[i, j] += area
             end
@@ -221,7 +221,7 @@ end
 # ╔═╡ 15f416c3-3c1f-4e6f-9785-9338145e7acb
 md"""
 largest speed ``v_0/c`` $(@bind v0 Slider(0.05:0.05:0.9, 0.2)) ``\quad`` time ``\omega t / 2\pi`` $(@bind t Slider(0:0.01:1, 0.1; play=4)) \
-``-R E_\theta`` $(color_scale(-1.5, 1.5, coolwarm)) ``\quad`` black: electric field lines
+``R E_\theta`` $(color_scale(-1.5, 1.5, coolwarm)) ``\quad`` black: electric field lines
 """
 
 # ╔═╡ f3b427db-ff32-45a3-8054-7c946116efd9
@@ -236,19 +236,20 @@ function figure(t, v0)
 
     # radiation field on the x axis, to the right and to the left of the charge
     x, E = Float64[], Float64[]
-    for R in 0.01:0.01:1.1L
+    for R in 0.15:0.01:1.1L
         (; w, v, a) = charge(t - R, v0)
-        R > abs(w) || continue              # this circle does not reach the x axis
         cosθ = -w / R
         sinθ = sqrt(1 - cosθ^2)
         push!(x, R * sinθ)
         push!(E, radiation(v, a, sinθ, cosθ) / R)
     end
-    profile = plot([x -x], [-E -E]; c=:black, lw=2, xlims=(-L, L),
+    profile = plot([x -x], [E E]; c=:black, lw=2, xlims=(-L, L),
                    ylims=(-3.0, 3.0), xlabel=tex("x/λ"))
     envelope = 1 ./ x
     plot!([x -x x -x], [envelope envelope -envelope -envelope]; c=:gray, ls=:dash)
-    legend_entry!(-2.42, -1.97, 2.4, tex("-E_θ"); c=:black, lw=2)
+    vspan!([-1, 1] ./ 2π; c=:gray90, lw=0)                      # the near zone
+    annotate!(0, 0, text("near zone", 9, rotation=90))
+    legend_entry!(-2.42, -1.97, 2.4, tex("E_θ"); c=:black, lw=2)
     legend_entry!(-2.42, -1.97, -2.4, tex("∝\\,1/r"); c=:gray, ls=:dash)
     plot(waves, profile; size=(470, 668), layout=grid(2, 1, heights=[0.687, 0.313]))
 end;
