@@ -45,13 +45,15 @@ This notebook visualizes the electromagnetic field of a **long wire** along the 
 md"""
 ### What you see
 
-The upper plot shows a cross section of the wire, with the current ``I`` toward us (•). The **magnetic field lines** are circles around the wire. The **electric field** is shown in blue. It points away from us, against the growing current.
+The upper plot shows a cross section of the wire, with the current ``I`` toward us (•). The **magnetic field lines** are circles around the wire, and the field points counterclockwise. The **electric field** is shown in blue. It points away from us, against the growing current.
 
 The lower plot shows the components of both fields on the ``x`` axis. The magnetic field ``B_y`` changes sign at the wire, because it points up on the right and down on the left. The dashed line is the magnetic field in the **quasistatic approximation**, ``B = \mu_0 I(t) / 2\pi s``, which follows the current at each instant.
 
 ### Things to try
 
 - Press play. The field spreads at the speed of light, so it is exactly zero for ``s > ct``. The quasistatic approximation misses this, but it works well close to the wire.
+
+- Follow the electric field when the current stops growing, at ``t = T``. Its peak at the wire splits into two sharp cusps at ``s = c(t - T)``. They carry the news that the current is now constant, also at the speed of light.
 
 - Make the switching time ``T`` short. Far away, the field is then a short pulse with ``|E| \approx c|B|`` that travels outward, and leaves the static magnetic field of the current ``I_0`` behind.
 
@@ -194,7 +196,7 @@ end
 # ╔═╡ c655a28d-1c56-4f97-a2e8-bc13227039fd
 md"""
 time ``ct`` (m) $(@bind t Slider(0:0.1:14, 6.0; play=4)) ``\quad`` switching time ``cT`` (m) $(@bind T Slider(0.5:0.5:6, 1.0)) \
-``-E_z/c`` $(color_scale(0, 1, blues)) ``\quad`` circles: magnetic field lines
+``|E_z|/c`` $(color_scale(0, 1, blues)) ``\quad`` circles: magnetic field lines
 """
 
 # ╔═╡ 973ab7a7-0390-461a-a5d1-11dd0c25f1a8
@@ -205,19 +207,15 @@ function figure(t, T)
     # color for each ring with a width of half a pixel.
     N = 558                                 # number of pixels
     h = 2L / N                              # and their size
-    rings = paint([-switched(E, s, t, T) for s in h/4:h/2:1.5L], 0, 1, blues)
+    rings = paint([abs(switched(E, s, t, T)) for s in h/4:h/2:1.5L], 0, 1, blues)
     centers = -L+h/2:h:L
     colors = [rings[ceil(Int, 2hypot(x, y) / h)] for y in centers, x in centers]
     fields = image(colors, L; xticks=no_ticks, ylabel=tex("y\\;(\\mathrm{m})"))
 
-    # magnetic field lines, with arrows on every third one, and the wire
-    radii = flux_circles(t, T, 1.5L)
+    # magnetic field lines, and the wire
     circles = [k == 0 ? (NaN, NaN) : (r * cospi(k / 60), r * sinpi(k / 60))
-               for r in radii for k in 0:121]           # NaN separates the circles
-    plot!([(NaN, NaN); circles]; c=:black, lw=0.8)
-    marked = [r for r in radii[1:3:end] if r > 1]
-    scatter!(marked, zero(marked); c=:black, marker=(:utriangle, 5))
-    scatter!(-marked, zero(marked); c=:black, marker=(:dtriangle, 5))
+               for r in flux_circles(t, T, 1.5L) for k in 0:121]
+    plot!([(NaN, NaN); circles]; c=:black, lw=0.8)      # NaN separates the circles
     scatter!([0.0], [0.0]; c=:orange, marker=(:circle, 8))
     scatter!([0.0], [0.0]; c=:black, marker=(:circle, 2))
 
