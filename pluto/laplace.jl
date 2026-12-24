@@ -240,21 +240,24 @@ begin
         mix(r1, r2), mix(g1, g2), mix(b1, b2)
     end
 
-    # Curves on which V equals one of the levels. We go through the grid in cells of
-    # two by two steps. In each cell, a curve is a straight line between two sides,
-    # and NaN separates the lines. They are sorted into lists by the number of
-    # levels that cross a cell, so that we can draw them lighter where they are
-    # dense.
+    # Curves on which V equals one of the levels. In each cell of the grid, a curve
+    # is a straight line between two sides, and NaN separates the lines. They are
+    # sorted into lists by the number of curves per unit length, so that we can draw
+    # them lighter where they are dense.
     function contour(xs, V, levels)
-        lines = [Float32[] for k in 1:12]
-        for j in 3:2:length(xs), i in 3:2:length(xs)
-            x1, x2, y1, y2 = xs[j-2], xs[j], xs[i-2], xs[i]
-            a, b, c, d = V[i-2, j-2], V[i-2, j], V[i, j], V[i, j-2]
+        lines = [Float32[] for k in 0:25]
+        for j in 2:length(xs), i in 2:length(xs)
+            x1, x2, y1, y2 = xs[j-1], xs[j], xs[i-1], xs[i]
+            a, b, c, d = V[i-1, j-1], V[i-1, j], V[i, j], V[i, j-1]
             corners = ((x1, y1, a), (x2, y1, b), (x2, y2, c), (x1, y2, d))
             low, high = min(a, b, c, d), max(a, b, c, d)
-            list = lines[clamp(ceil(Int, 2(high - low) / step(levels)), 1, 12)]
-            for level in levels
-                low ≤ level ≤ high || continue
+            m1 = ceil(Int, 1 + (low - levels[1]) / step(levels))
+            m2 = floor(Int, 1 + (high - levels[1]) / step(levels))
+            m1 ≤ m2 || continue                     # no level between the corners
+            density = (high - low) / step(levels) / step(xs)
+            list = lines[1 + clamp(round(Int, 10log2(density / 10)), 0, 25)]
+            for m in max(m1, 1):min(m2, length(levels))
+                level = levels[m]
                 cuts = 0
                 for side in 1:4
                     (xa, ya, Va), (xb, yb, Vb) = corners[side], corners[side % 4 + 1]
@@ -502,7 +505,7 @@ begin
             ctx.stroke()
         }
         for (let a = -L; a <= L; a += 0.5) draw([a, -L, a, L, NaN, NaN, -L, a, L, a], 0.01, "#0001")
-        data.curves.forEach((points, k) => draw(points, 0.014, "rgb(0 0 0 / " + Math.min(0.6, 1.2 / (k + 1)) + ")"))
+        data.curves.forEach((points, k) => draw(points, 0.014, "rgb(0 0 0 / " + 0.6 * 2 ** (-k / 10) + ")"))
         draw(data.lines, 0.025, "white")
         for (const {points, filled, color} of data.conductors) {
             draw(points.flat(), 0.15, "#000a", "round")
