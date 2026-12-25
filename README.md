@@ -1,76 +1,69 @@
 # Electrodynamics
 
-Educational materials for a graduate-level electrodynamics course, including interactive Julia Pluto notebooks.
+Interactive demonstrations for a graduate-level electrodynamics course, made with [Julia](https://julialang.org), a fast programming language for scientific computing, and its [Pluto](https://plutojl.org) notebooks. You do not need to know Julia to use them.
 
-![Electric potential of conductors that spell NCKU](figures/ncku.png)
-
-*Electric potential of conductors with voltages ±1 that spell NCKU, together with the equipotentials. Drawn with [laplace.jl](pluto/laplace.jl).*
-
-In this course, we will visualize and interactively explore electrodynamics concepts using [Julia](https://julialang.org), a fast modern programming language well suited for scientific computing, together with [Pluto](https://plutojl.org), a reactive notebook environment for Julia.
+<p align="center">
+<img src="figures/ncku.png" width="600" alt="Electric potential of conductors that spell NCKU"><br>
+<em>Electric potential of conductors with voltages ±1. Draw your own in the Laplace demonstration.</em>
+</p>
 
 ## Getting started
 
-1. **Install Julia.** Open a terminal and paste the line for your computer. Other options are listed on https://julialang.org/downloads.
+### 1. Install Julia
 
-   Windows:
+Open a terminal (on Windows: PowerShell), paste the line for your computer, and press Enter. If it asks a question, confirm. If this does not work, there are [other options](https://julialang.org/downloads).
 
-   ```
-   winget install --name Julia --id 9NJNWW8PVKMN -e -s msstore
-   ```
+Windows:
 
-   macOS and Linux:
+```
+winget install --name Julia --id 9NJNWW8PVKMN -e -s msstore
+```
 
-   ```
-   curl -fsSL https://install.julialang.org | sh
-   ```
+macOS and Linux:
 
-2. **Start Julia.** Open a new terminal, type `julia`, and press Enter.
+```
+curl -fsSL https://install.julialang.org | sh
+```
 
-3. **Open the demonstrations.** Paste this line in Julia and press Enter:
+### 2. Open the demonstrations
 
-   ```julia
-   include(download("https://raw.githubusercontent.com/cdebeule/electrodynamics/main/start.jl"))
-   ```
+Open a *new* terminal, paste this line, and press Enter:
 
-   This installs Pluto and opens a menu in your browser. Click on a demonstration to run it.
+```
+julia -e "include(download(ARGS[1]))" https://github.com/cdebeule/electrodynamics/raw/main/start.jl
+```
 
-The first time takes a few minutes, because Julia has to install the packages. The next time, start Julia, press ↑ until you see the line again, and press Enter. To stop, press Ctrl + C in the terminal.
+A menu opens in your browser. Click on a demonstration to run it. The first time, this takes a few minutes, because Julia has to install the packages.
 
-The notebooks are saved in the folder `electrodynamics` in your home folder, and you can change them as you like. When you start again, they are automatically replaced by the newest version, and the notebooks that you changed are moved to the folder `old`. To keep working on your own version of a notebook, save it under another name.
+- **Stop**: press Ctrl + C in the terminal, then close it.
+- **Start again**: open a terminal, press ↑ until you see the line again, and press Enter. You then also get the newest notebooks.
+- **Change a notebook**: the notebooks are in the folder `electrodynamics` in your home folder. Save your version under another name. Otherwise, it is moved to the folder `old` when you start again.
 
 ## Demonstrations
 
-Every notebook starts with an interactive figure. Below it, you find what the figure shows, things to try, the theory, and the code.
+Each one has an interactive figure, things to try, the theory, and the code. The titles link to the code.
 
 <table>
-<tr>
-<td width="50%"><a href="pluto/two-charges-field.jl"><img src="figures/two-charges-field.png" width="150" align="left" alt="Field lines and equipotentials of two opposite charges"></a>2. Electrostatics 1<br><b><a href="pluto/two-charges-field.jl">Equipotentials and Field Lines of Two Point Charges</a></b><br>Move two point charges and see how their equipotentials and field lines change.</td>
-<td width="50%"><a href="pluto/laplace.jl"><img src="figures/laplace.png" width="150" align="left" alt="Electric potential of conductors that spell NCKU"></a>3. Electrostatics 2<br><b><a href="pluto/laplace.jl">Interactive Laplace equation</a></b><br>Draw conductors with the mouse and see the potential and the field lines around them.</td>
+<tr valign="top">
+<td width="25%"><img src="figures/two-charges-field.png" alt="Field lines and equipotentials of two opposite charges"><br><sub>2. Electrostatics 1</sub><br><b><a href="pluto/two-charges-field.jl">Equipotentials and Field Lines of Two Point Charges</a></b></td>
+<td width="25%"><img src="figures/laplace.png" alt="Electric potential of conductors that spell NCKU"><br><sub>3. Electrostatics 2</sub><br><b><a href="pluto/laplace.jl">Interactive Laplace equation</a></b></td>
+<td width="25%"><img src="figures/dielectric-sphere.png" alt="Field lines and equipotentials of a dielectric sphere"><br><sub>4. Dielectric Matter</sub><br><b><a href="pluto/dielectric-sphere.jl">Dielectric Sphere in a Uniform Electric Field</a></b></td>
+<td width="25%"><img src="figures/current-loops.png" alt="Magnetic field lines of a Helmholtz coil"><br><sub>5. Magnetostatics</sub><br><b><a href="pluto/current-loops.jl">Magnetic Field of Two Current Loops</a></b></td>
 </tr>
-<tr>
-<td><a href="pluto/dielectric-sphere.jl"><img src="figures/dielectric-sphere.png" width="150" align="left" alt="Field lines through a dielectric sphere"></a>4. Dielectric Matter<br><b><a href="pluto/dielectric-sphere.jl">Dielectric Sphere in a Uniform Electric Field</a></b><br>Change the dielectric constant of a sphere and see how it polarizes and screens the field.</td>
-<td><a href="pluto/current-loops.jl"><img src="figures/current-loops.png" width="150" align="left" alt="Magnetic field lines of a Helmholtz coil"></a>5. Magnetostatics<br><b><a href="pluto/current-loops.jl">Magnetic Field of Two Current Loops</a></b><br>Move two current loops apart and find the uniform field of a Helmholtz coil.</td>
-</tr>
-<tr>
-<td><a href="pluto/switching-on-current.jl"><img src="figures/switching-on-current.png" width="150" align="left" alt="Expanding electric and magnetic field around a wire"></a>7. Electrodynamics<br><b><a href="pluto/switching-on-current.jl">Switching on a Current in a Long Wire</a></b><br>Watch the field of a wire build up at the speed of light, and compare it with the quasistatic approximation.</td>
-<td><a href="pluto/stress-tensor.jl"><img src="figures/stress-tensor.png" width="150" align="left" alt="Force on a plane between two charges"></a>8. Conservation Laws<br><b><a href="pluto/stress-tensor.jl">Maxwell Stress Tensor of Two Point Charges</a></b><br>Put a plane between two charges and read off the force between them from the field on the plane.</td>
-</tr>
-<tr>
-<td><a href="pluto/reflection-refraction.jl"><img src="figures/reflection-refraction.png" width="150" align="left" alt="Plane wave on an interface"></a>9. Electromagnetic Waves<br><b><a href="pluto/reflection-refraction.jl">Reflection and Refraction of a Plane Wave</a></b><br>Send a plane wave onto an interface and find Brewster's angle and total internal reflection.</td>
-<td><a href="pluto/oscillating-charge.jl"><img src="figures/oscillating-charge.png" width="150" align="left" alt="Field of an oscillating charge"></a>10. Radiation<br><b><a href="pluto/oscillating-charge.jl">Radiation of an Oscillating Charge</a></b><br>See how the field lines of an oscillating charge turn into an outgoing wave.</td>
+<tr valign="top">
+<td><img src="figures/switching-on-current.png" alt="Expanding field around a wire"><br><sub>7. Electrodynamics</sub><br><b><a href="pluto/switching-on-current.jl">Switching on a Current in a Long Wire</a></b></td>
+<td><img src="figures/stress-tensor.png" alt="Force on a plane between two charges"><br><sub>8. Conservation Laws</sub><br><b><a href="pluto/stress-tensor.jl">Maxwell Stress Tensor of Two Point Charges</a></b></td>
+<td><img src="figures/reflection-refraction.png" alt="Plane wave on an interface"><br><sub>9. Electromagnetic Waves</sub><br><b><a href="pluto/reflection-refraction.jl">Reflection and Refraction of a Plane Wave</a></b></td>
+<td><img src="figures/oscillating-charge.png" alt="Field of an oscillating charge"><br><sub>10. Radiation</sub><br><b><a href="pluto/oscillating-charge.jl">Radiation of an Oscillating Charge</a></b></td>
 </tr>
 </table>
 
-## Other ways to open a notebook
+## Other ways to start
 
-- **From a copy of this repository**: clone or download it, and run `julia start.jl` in its folder.
-
-- **From Pluto**: if you already use Pluto, paste the link of a notebook into the "Open a notebook" box, for example:
-
-  https://raw.githubusercontent.com/cdebeule/electrodynamics/main/pluto/two-charges-field.jl
-
-  Pluto first shows it without running it. Click on "Run notebook code" at the top to start it.
+- **In Julia**: paste `include(download("https://github.com/cdebeule/electrodynamics/raw/main/start.jl"))`.
+- **In Pluto**: paste the link of a notebook into the "Open a notebook" box.
+- **In a copy of this repository**: run `julia start.jl`. The menu then opens the notebooks in that folder.
 
 ## Adding a demonstration
 
-Save a Pluto notebook in the folder `pluto`, with a title, a description, and a chapter in its first lines, as in the other notebooks. The menu then lists it by itself, together with the picture of the same name in the folder `figures`. The text of the menu is in `menu.html`.
+Save a notebook in the folder `pluto`, with a title, a description, and a chapter in its first lines, as in the others, and a picture with the same name in the folder `figures`. The menu then shows it.
