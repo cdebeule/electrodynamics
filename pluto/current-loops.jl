@@ -44,9 +44,9 @@ This notebook visualizes the magnetic field of **two coaxial current loops** wit
 md"""
 ### What you see
 
-The **magnetic field lines** are shown in red, with the same flux between neighboring lines. The loops are shown in orange. Where they cross the plane, the current flows toward us (•) or away from us (×).
+The **magnetic field lines** are shown in red and the loops in orange. The current flows toward us at ``\odot`` and away from us at ``\otimes``.
 
-The lower plot shows the field on the axis, for each loop (dashed) and for both loops together (solid). The unit is ``\mu_0 I_1 / 2R``, the field of the first loop at its own center.
+The lower plot shows the field on the axis, in units of ``\mu_0 I_1 / 2R``.
 
 ### Things to try
 
@@ -54,7 +54,7 @@ The lower plot shows the field on the axis, for each loop (dashed) and for both 
 
 - Move the loops further apart. The field in the middle is now weaker than close to the loops.
 
-- Reverse one current, ``I_2 = -I_1``. The field on the axis vanishes at the center, and changes linearly around it.
+- Reverse one current, ``I_2 = -I_1``. The field at the center vanishes.
 
 ### Theory
 

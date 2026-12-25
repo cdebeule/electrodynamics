@@ -38,19 +38,19 @@ Draw conductors with the mouse. This notebook solves the Laplace equation ``\nab
 md"""
 ### Drawing
 
-Each stroke becomes a conductor held at the voltage you set, and a single click makes a thin wire. Closed shapes can be drawn filled, so the interior is held at the same voltage as the boundary. The examples are ordinary strokes, so you can add to them or undo them.
+Each stroke becomes a conductor held at the voltage you set, and a single click makes a thin wire. Closed shapes can be drawn filled.
 
-The curves in the picture are **equipotentials**. Tick *field lines* to add the **electric field lines** in white. The electric flux between neighboring lines is always about the same, so the number of lines that leave a conductor is proportional to its charge.
+The curves are **equipotentials**. Tick *field lines* to add the **electric field lines** in white. The number of lines that leave a conductor is proportional to its charge.
 
 ### Things to try
 
 Choose one of the examples from the menu above the picture:
 
-- *Capacitor*: between the plates, the equipotentials are evenly spaced, so the field is uniform. Choose the *open edge* to see a capacitor in empty space.
+- *Capacitor*: the equipotentials between the plates are evenly spaced, so the field is uniform.
 
 - *Sharp tip*: the equipotentials are closest together around the tip, so the field is strongest there.
 
-- *Faraday cage*: the potential is nearly constant inside the ring of wires, even though there are gaps between them.
+- *Faraday cage*: the potential inside the ring of wires is nearly constant, so there is almost no field.
 
 ### Units
 
@@ -58,11 +58,11 @@ Everything in this notebook is dimensionless. Laplace's equation is scale invari
 
 ### Boundary of the domain
 
-The potential also depends on what happens at the outer edge of the picture. There are two conditions to choose from.
+The potential also depends on the outer edge of the picture. There are two conditions to choose from.
 
-**Grounded** holds it at ``V = 0``, like a metal box around everything. Field lines can end on it, so use this one for an isolated charged conductor.
+**Grounded** holds it at ``V = 0``, like a metal box around everything. Use this one for an isolated charged conductor.
 
-**Open** imposes ``\partial V / \partial n = 0`` instead, so the field has no component perpendicular to the edge. No field lines cross the edge, and the total charge on the conductors is zero. This approximates an unbounded domain for a neutral system, such as the two plates of a capacitor. A single conductor then has no charge, and the potential is the same everywhere.
+**Open** imposes ``\partial V / \partial n = 0`` instead, so no field lines cross the edge. This approximates an unbounded domain when the total charge is zero, as for the two plates of a capacitor.
 """
 
 # ╔═╡ 38f4ccdb-a719-470d-a149-ab62ad3fda66

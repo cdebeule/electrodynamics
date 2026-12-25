@@ -43,17 +43,17 @@ This notebook visualizes the electric field of a **point charge** that oscillate
 md"""
 ### What you see
 
-- The **electric field lines** are shown in black. When the charge moves back and forth, it bends the field lines, and these bends travel outward at the speed of light.
+The **electric field lines** are shown in black. When the charge oscillates, it bends the field lines, and these bends travel outward at the speed of light.
 
-- The **radiation field** ``E_\theta`` is shown in color, red where it is positive and blue where it is negative. On the ``x`` axis, a positive ``E_\theta`` points down. The field becomes weaker with the distance ``R`` that the light has traveled, so we multiply it by ``R`` to see the wave equally well everywhere.
+The color shows the **radiation field** ``E_\theta``. It becomes weaker with the distance ``R`` that the light has traveled, so we multiply it by ``R``.
 
-The lower plot shows the radiation field on the ``x`` axis. Its amplitude falls off as ``1/r`` (dashed), while the Coulomb field of the charge falls off as ``1/r^2``. Far from the charge, only the radiation is left. We leave out the **near zone** ``|x| < \lambda/2\pi`` (gray). The charge moves inside it, and its Coulomb field is usually the stronger one there.
+The lower plot shows ``E_\theta`` on the ``x`` axis. It falls off as ``1/r`` (dashed), while the Coulomb field falls off as ``1/r^2``. Far from the charge, only the radiation is left. The **near zone** ``|x| < \lambda/2\pi``, close to the charge, is left out (gray).
 
 ### Things to try
 
-- Compare the directions at a small ``v_0``. The charge does not radiate along the direction of its acceleration, here the ``z`` axis.
+- Compare the directions. The charge does not radiate along the ``z`` axis, the direction of its acceleration.
 
-- Increase ``v_0``. Close to the speed of light, the charge radiates in short pulses, mostly at small angles to the direction in which it moves.
+- Increase ``v_0``. Close to the speed of light, the charge radiates in short pulses, mostly at small angles to its velocity.
 
 ### Theory
 

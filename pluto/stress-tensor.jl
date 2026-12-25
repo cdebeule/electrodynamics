@@ -43,21 +43,17 @@ This notebook visualizes how the force between **two point charges** follows fro
 md"""
 ### What you see
 
-The plane divides space into two halves, and the volume ``V`` is everything to its right (shaded). The arrows show the force on ``V`` per unit area of the plane, which follows from the field at that point:
+The arrows show the force per unit area on the volume ``V`` to the right of the plane (shaded). Where the field is **perpendicular** to the plane, it pulls on ``V`` (red). Where it is **parallel** to the plane, it pushes on ``V`` (blue).
 
-- Where the field is **perpendicular** to the plane, it pulls on ``V``, like a stretched rope (red).
-
-- Where the field is **parallel** to the plane, it pushes on ``V``, like a compressed gas (blue).
-
-Above the figure, the total force on ``V`` is compared with **Coulomb's law**, in units of ``q_1^2 / 4\pi\varepsilon_0 d^2``. A negative force points to the left. In the total, the arrows far from the axis count more, because each arrow stands for a ring of the plane around the ``x`` axis.
+Above the figure, the total force on ``V`` is compared with **Coulomb's law**, in units of ``q_1^2 / 4\pi\varepsilon_0 d^2``. A negative force points to the left.
 
 ### Things to try
 
 - Move the plane between the charges. The arrows change, but the total force does not. It is always the force on ``q_2``.
 
-- Move the plane past one of the charges. The total force is now zero, because ``V`` contains either no charge, or both charges, and the forces between them cancel.
+- Move the plane past one of the charges. The total force is now zero, because ``V`` contains either no charge, or both.
 
-- Give both charges the same sign. The field lines then run along the plane instead of through it, and the charges are pushed apart.
+- Give both charges the same sign. The field now runs along the plane, and pushes the charges apart.
 
 ### Theory
 
