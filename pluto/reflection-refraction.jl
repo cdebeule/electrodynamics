@@ -43,15 +43,15 @@ This notebook visualizes a **plane wave** that falls on the interface between tw
 md"""
 ### What you see
 
-The color shows the field normal to the plane of incidence, for an incident wave with amplitude 1. The arrows show the directions in which the waves travel, thicker for a wave that carries more power.
+The color shows the electric field ``E_y`` for s polarization, or the magnetic field ``B_y`` for p polarization. The arrows show the directions of the waves, and are thicker for a wave with more power.
 
-The lower plot shows the **reflectance** ``R``, which is the fraction of the power that is reflected, for both polarizations. The dot marks the angle and the polarization that you chose.
+The lower plot shows the **reflectance** ``R``, the fraction of the power that is reflected. The dot marks the angle and the polarization that you chose.
 
 ### Things to try
 
 - Choose p polarization, and find **Brewster's angle**, where nothing is reflected.
 
-- Make ``n_1`` larger than ``n_2``. Beyond the **critical angle**, all light is reflected, and the field in the second medium decays with the distance to the interface.
+- Make ``n_1`` larger than ``n_2``. Beyond the **critical angle**, all light is reflected, and the field on the right decays away from the interface.
 
 - Press play to see the waves travel.
 

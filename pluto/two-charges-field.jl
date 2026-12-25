@@ -43,11 +43,11 @@ This notebook visualizes the electrostatic field of **two point charges**. Chang
 md"""
 ### What you see
 
-The **equipotentials** are shown in blue and the **electric field lines** in red. The flux between neighboring field lines is always the same, so the number of lines that leave a charge is proportional to ``q``.
+The **equipotentials** are shown in blue and the **electric field lines** in red. The number of field lines that leave a charge is proportional to ``q``.
 
 ### Things to try
 
-- Make one of two equal charges smaller. The point between them where the field vanishes moves toward the smaller charge.
+- Make one charge smaller. The point between the charges where the field vanishes moves toward it.
 
 - Set ``q_2 = -q_1``. All field lines that leave one charge end on the other.
 

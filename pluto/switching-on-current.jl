@@ -45,17 +45,17 @@ This notebook visualizes the electromagnetic field of a **long wire** along the 
 md"""
 ### What you see
 
-The upper plot shows a cross section of the wire, with the current ``I`` toward us (•). The **magnetic field lines** are circles around the wire, and the field points counterclockwise. The **electric field** is shown in blue. It points away from us, against the growing current.
+The upper plot shows a cross section of the wire, with the current toward us (``\odot``). The circles are the **magnetic field lines**. The color shows the **electric field**, which points against the current.
 
-The lower plot shows the components of both fields on the ``x`` axis. The magnetic field ``B_y`` changes sign at the wire, because it points up on the right and down on the left. The dashed line is the magnetic field in the **quasistatic approximation**, ``B = \mu_0 I(t) / 2\pi s``, which follows the current at each instant.
+The lower plot shows both fields on the ``x`` axis. The dashed line is the magnetic field in the **quasistatic approximation**, ``B = \mu_0 I(t) / 2\pi s``, which follows the current without delay.
 
 ### Things to try
 
-- Press play. The field spreads at the speed of light, so it is exactly zero for ``s > ct``. The quasistatic approximation misses this, but it works well close to the wire.
+- Press play. The field spreads at the speed of light, so it is zero at distances ``s > ct``. The quasistatic approximation only works close to the wire.
 
-- Follow the electric field when the current stops growing, at ``t = T``. Its peak at the wire splits into two sharp cusps at ``s = c(t - T)``. They carry the news that the current is now constant, also at the speed of light.
+- Watch the electric field after ``t = T``, when the current stops growing. This change also travels at the speed of light, and gives the two cusps at ``s = c(t - T)``.
 
-- Make the switching time ``T`` short. Far away, the field is then a short pulse with ``|E| \approx c|B|`` that travels outward, and leaves the static magnetic field of the current ``I_0`` behind.
+- Compare a short and a long ``T``. For a short ``T``, a pulse travels outward, and leaves the static magnetic field of the current ``I_0`` behind.
 
 ### Theory
 

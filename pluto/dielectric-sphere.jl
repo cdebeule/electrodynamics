@@ -45,19 +45,19 @@ md"""
 
 The **equipotentials** are shown in blue and the **field lines** in red. The color of the surface shows the **bound charge** ``\sigma_b = \mathbf{P} \cdot \hat{\mathbf{r}}``, red for positive and blue for negative.
 
-- The field lines of ``\mathbf{E}`` can start and end on the bound charge. This charge weakens the field inside the sphere, so there are fewer lines inside.
+- The field lines of ``\mathbf{E}`` can start and end on the bound charge, so there are fewer lines inside the sphere.
 
-- The field lines of ``\mathbf{D}`` only start and end on free charge. There is none here, so they pass through the surface.
+- The field lines of ``\mathbf{D}`` pass through the surface, because there is no free charge.
 
-- The field lines of the polarization ``\mathbf{P}`` go from the negative to the positive bound charge. There is no polarization outside the sphere.
+- The polarization ``\mathbf{P}`` is zero outside the sphere.
 
 ### Things to try
 
-- Increase ``\varepsilon_r``. The electric field inside becomes weaker, and for ``\varepsilon_r \to \infty`` it vanishes, as in a conductor. All its field lines then end on the surface.
+- Increase ``\varepsilon_r``. The field ``\mathbf{E}`` inside becomes weaker, and for ``\varepsilon_r \to \infty`` it vanishes, as in a conductor.
 
-- Do the same for ``\mathbf{D}`` and ``\mathbf{P}``. They do not vanish inside. Because ``\mathbf{D} = \varepsilon_0 \mathbf{E} + \mathbf{P}``, both approach the same value, ``3 \varepsilon_0 \mathbf{E}_0``.
+- Do the same for ``\mathbf{D}`` and ``\mathbf{P}``. They do not vanish, but approach the same value ``3 \varepsilon_0 \mathbf{E}_0``.
 
-- Switch off the applied field. You then only see the field of the bound charge, which is the field of a uniformly polarized sphere. Inside, ``\mathbf{E}`` now points against ``\mathbf{D}``.
+- Switch off the applied field. You then see the field of a uniformly polarized sphere. Inside, ``\mathbf{E}`` points against ``\mathbf{P}``.
 
 ### Theory
 
