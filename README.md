@@ -63,7 +63,3 @@ Each one has an interactive figure, things to try, the theory, and the code. The
 - **In Julia**: paste `include(download("https://github.com/cdebeule/electrodynamics/raw/main/start.jl"))`.
 - **In Pluto**: paste the link of a notebook into the "Open a notebook" box.
 - **In a copy of this repository**: run `julia start.jl`. The menu then opens the notebooks in that folder.
-
-## Adding a demonstration
-
-Save a notebook in the folder `pluto`, with a title, a description, and a chapter in its first lines, as in the others, and a picture with the same name in the folder `figures`. The menu then shows it.
